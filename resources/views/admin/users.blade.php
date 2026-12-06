@@ -50,10 +50,10 @@
             <!-- Profil Admin Ringkas & Logout -->
             <div class="nav-actions">
                 <div class="admin-user-chip">
-                    <div class="admin-user-avatar">A</div>
+                    <div class="admin-user-avatar">{{ strtoupper(substr(auth()->user()->full_name ?? auth()->user()->username ?? 'A', 0, 1)) }}</div>
                     <div class="admin-user-meta">
-                        <span class="admin-user-name admin-display-name">Atmind Admin</span>
-                        <span class="admin-user-role">Administrator</span>
+                        <span class="admin-user-name admin-display-name">{{ auth()->user()->full_name ?? auth()->user()->username ?? 'Administrator' }}</span>
+                        <span class="admin-user-role">{{ ucfirst(auth()->user()->role ?? 'Administrator') }}</span>
                     </div>
                 </div>
 
@@ -96,6 +96,19 @@
                 </div>
             </section>
 
+            @if(session('success'))
+                <div style="background-color: #ECFDF5; border-left: 4px solid #10B981; color: #065F46; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-sm);">
+                    <span class="material-symbols-outlined" style="font-size: 20px; color: #10B981;">check_circle</span>
+                    <span>{{ session('success') }}</span>
+                </div>
+            @endif
+            @if(session('error'))
+                <div style="background-color: #FEF2F2; border-left: 4px solid #EF4444; color: #991B1B; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-sm);">
+                    <span class="material-symbols-outlined" style="font-size: 20px; color: #EF4444;">error</span>
+                    <span>{{ session('error') }}</span>
+                </div>
+            @endif
+
             
             <section class="kpi-grid" aria-label="Ringkasan Akun Pengguna">
                 <article class="kpi-card">
@@ -105,12 +118,12 @@
                         </div>
                         <div class="kpi-meta">
                             <span class="kpi-label">Total Akun Terdaftar</span>
-                            <div class="kpi-value" id="kpiTotalUsersPage">0</div>
+                            <div class="kpi-value" id="kpiTotalUsersPage">{{ number_format($recap['total'], 0, ',', '.') }}</div>
                         </div>
                     </div>
                     <div class="kpi-divider"></div>
                     <div class="kpi-footer">
-                        <span class="kpi-footer-text">Semua peran aktif</span>
+                        <span class="kpi-footer-text">Semua peran terdaftar</span>
                     </div>
                 </article>
 
@@ -121,7 +134,7 @@
                         </div>
                         <div class="kpi-meta">
                             <span class="kpi-label">Administrator</span>
-                            <div class="kpi-value" id="kpiUserAdmin">0</div>
+                            <div class="kpi-value" id="kpiUserAdmin">{{ number_format($recap['admin'], 0, ',', '.') }}</div>
                         </div>
                     </div>
                     <div class="kpi-divider"></div>
@@ -137,7 +150,7 @@
                         </div>
                         <div class="kpi-meta">
                             <span class="kpi-label">Petugas Sentra SPPG</span>
-                            <div class="kpi-value" id="kpiUserSppg">0</div>
+                            <div class="kpi-value" id="kpiUserSppg">{{ number_format($recap['sppg'], 0, ',', '.') }}</div>
                         </div>
                     </div>
                     <div class="kpi-divider"></div>
@@ -153,7 +166,7 @@
                         </div>
                         <div class="kpi-meta">
                             <span class="kpi-label">Akun Siswa</span>
-                            <div class="kpi-value" id="kpiUserSiswa">0</div>
+                            <div class="kpi-value" id="kpiUserSiswa">{{ number_format($recap['student'], 0, ',', '.') }}</div>
                         </div>
                     </div>
                     <div class="kpi-divider"></div>
@@ -175,6 +188,7 @@
                                 type="text"
                                 class="search-input"
                                 id="userSearchInput"
+                                value="{{ $search ?? '' }}"
                                 placeholder="Cari nama, username, email, instansi..."
                             >
                         </div>
@@ -182,16 +196,16 @@
                         
                         <select class="filter-select" id="userRoleFilter" aria-label="Filter berdasarkan Role">
                             <option value="">Semua Peran</option>
-                            <option value="Admin">Administrator</option>
-                            <option value="Petugas SPPG">Petugas SPPG</option>
-                            <option value="Siswa">Siswa</option>
+                            <option value="admin" {{ ($roleFilter ?? '') === 'admin' ? 'selected' : '' }}>Administrator</option>
+                            <option value="sppg" {{ ($roleFilter ?? '') === 'sppg' ? 'selected' : '' }}>Petugas SPPG</option>
+                            <option value="student" {{ ($roleFilter ?? '') === 'student' ? 'selected' : '' }}>Siswa</option>
                         </select>
 
                         
                         <select class="filter-select" id="userStatusFilter" aria-label="Filter berdasarkan Status">
                             <option value="">Semua Status</option>
-                            <option value="Aktif">Aktif</option>
-                            <option value="Nonaktif">Nonaktif</option>
+                            <option value="active" {{ ($statusFilter ?? '') === 'active' ? 'selected' : '' }}>Aktif</option>
+                            <option value="inactive" {{ ($statusFilter ?? '') === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
                         </select>
                     </div>
                 </div>
@@ -211,7 +225,54 @@
                             </tr>
                         </thead>
                         <tbody id="usersTableBody">
-                            
+                            @forelse($users as $u)
+                                @php
+                                    $isActive = $u->status === 'active';
+                                    $roleBadgeClass = match ($u->role) {
+                                        'admin' => 'badge-role-admin',
+                                        'sppg' => 'badge-role-sppg',
+                                        default => 'badge-role-siswa',
+                                    };
+                                    $roleLabel = match ($u->role) {
+                                        'admin' => 'Admin',
+                                        'sppg' => 'Petugas SPPG',
+                                        default => 'Siswa',
+                                    };
+                                    $isSelf = $u->id === auth()->id();
+                                @endphp
+                                <tr data-user-id="{{ $u->id }}">
+                                    <td class="col-no">{{ $users->firstItem() + $loop->index }}</td>
+                                    <td>
+                                        <div class="cell-title">{{ $u->full_name }}</div>
+                                        <div class="cell-sub">{{ $u->email }}</div>
+                                    </td>
+                                    <td><span style="font-family: monospace; font-weight: 700;">{{ '@' . $u->username }}</span></td>
+                                    <td><span class="badge {{ $roleBadgeClass }}">{{ $roleLabel }}</span></td>
+                                    <td>{{ $u->institution ?: '-' }}</td>
+                                    <td>
+                                        <span class="badge-status {{ $isActive ? 'badge-status-active' : 'badge-status-inactive' }}">
+                                            {{ $isActive ? 'Aktif' : 'Nonaktif' }}
+                                        </span>
+                                    </td>
+                                    <td class="col-actions">
+                                        <div class="btn-action-group">
+                                            <button type="button" class="btn-icon-action" data-edit-id="{{ $u->id }}" title="Edit Pengguna">
+                                                <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
+                                            </button>
+                                            <button type="button" class="btn-icon-action delete" data-delete-id="{{ $u->id }}" data-user-name="{{ $u->full_name }}" data-username="{{ $u->username }}" title="{{ $isSelf ? 'Akun sedang aktif digunakan' : 'Hapus Pengguna' }}" {{ $isSelf ? 'disabled' : '' }}>
+                                                <span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" style="text-align: center; padding: 40px; color: var(--color-muted);">
+                                        <span class="material-symbols-outlined" style="font-size: 36px; display: block; margin-bottom: 8px;">person_off</span>
+                                        Tidak ada data pengguna yang cocok.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -219,10 +280,18 @@
                 
                 <div class="admin-pagination">
                     <div class="pagination-info" id="userPaginationInfo">
-                        Menampilkan 0–0 dari 0 pengguna
+                        Menampilkan {{ $users->firstItem() ?? 0 }}–{{ $users->lastItem() ?? 0 }} dari {{ $users->total() }} pengguna
                     </div>
-                    <div class="pagination-controls" id="userPaginationControls">
-                        
+                    <div class="pagination-controls" id="userPaginationControls" data-current-page="{{ $users->currentPage() }}" data-last-page="{{ $users->lastPage() }}">
+                        <button type="button" class="btn-page" {{ $users->onFirstPage() ? 'disabled' : '' }} id="btnPrevPage">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">chevron_left</span>
+                        </button>
+                        @for($p = 1; $p <= $users->lastPage(); $p++)
+                            <button type="button" class="btn-page {{ $p === $users->currentPage() ? 'active' : '' }}" data-page="{{ $p }}">{{ $p }}</button>
+                        @endfor
+                        <button type="button" class="btn-page" {{ !$users->hasMorePages() ? 'disabled' : '' }} id="btnNextPage">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">chevron_right</span>
+                        </button>
                     </div>
                 </div>
             </section>
@@ -238,47 +307,55 @@
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <form id="userForm">
-                <input type="hidden" id="userFormId">
+            <form id="userForm" method="POST" action="{{ route('admin.users.store') }}">
+                @csrf
+                <input type="hidden" id="userFormId" name="user_id">
                 <div class="admin-modal-body">
                     <div class="form-grid-2">
                         <div class="admin-form-group">
                             <label for="userFormName" class="admin-form-label">Nama Lengkap <span class="required">*</span></label>
-                            <input type="text" id="userFormName" class="admin-form-input" placeholder="Contoh: I Putu Widiatmika" required>
+                            <input type="text" id="userFormName" name="full_name" class="admin-form-input" placeholder="Contoh: I Putu Widiatmika" required maxlength="100">
                         </div>
                         <div class="admin-form-group">
                             <label for="userFormUsername" class="admin-form-label">Username <span class="required">*</span></label>
-                            <input type="text" id="userFormUsername" class="admin-form-input" placeholder="Contoh: putu_admin" required>
+                            <input type="text" id="userFormUsername" name="username" class="admin-form-input" placeholder="Contoh: putu_admin" required maxlength="50">
                         </div>
                     </div>
 
                     <div class="form-grid-2">
                         <div class="admin-form-group">
                             <label for="userFormEmail" class="admin-form-label">Alamat Email <span class="required">*</span></label>
-                            <input type="email" id="userFormEmail" class="admin-form-input" placeholder="Contoh: putu@mbg.go.id" required>
+                            <input type="email" id="userFormEmail" name="email" class="admin-form-input" placeholder="Contoh: putu@mbg.go.id" required maxlength="100">
                         </div>
                         <div class="admin-form-group">
                             <label for="userFormRole" class="admin-form-label">Peran (Role) <span class="required">*</span></label>
-                            <select id="userFormRole" class="admin-form-select" required>
+                            <select id="userFormRole" name="role" class="admin-form-select" required>
                                 <option value="" disabled selected>Pilih Peran</option>
-                                <option value="Admin">Administrator</option>
-                                <option value="Petugas SPPG">Petugas SPPG</option>
-                                <option value="Siswa">Siswa</option>
+                                <option value="admin">Administrator</option>
+                                <option value="sppg">Petugas SPPG</option>
+                                <option value="student">Siswa</option>
                             </select>
                         </div>
                     </div>
 
                     <div class="admin-form-group">
-                        <label for="userFormInstitution" class="admin-form-label">Instansi / Unit Kerja / Sekolah <span class="required">*</span></label>
-                        <input type="text" id="userFormInstitution" class="admin-form-input" placeholder="Contoh: Dinas Pendidikan Bali / SMA Negeri 1 Denpasar" required>
+                        <label for="userFormInstitution" class="admin-form-label">Instansi / Unit Kerja / Sekolah</label>
+                        <input type="text" id="userFormInstitution" name="institution" class="admin-form-input" placeholder="Contoh: Dinas Pendidikan Bali / SMA Negeri 1 Denpasar" maxlength="150">
                     </div>
 
-                    <div class="admin-form-group">
-                        <label for="userFormStatus" class="admin-form-label">Status Akun <span class="required">*</span></label>
-                        <select id="userFormStatus" class="admin-form-select" required>
-                            <option value="Aktif">Aktif</option>
-                            <option value="Nonaktif">Nonaktif</option>
-                        </select>
+                    <div class="form-grid-2">
+                        <div class="admin-form-group">
+                            <label for="userFormStatus" class="admin-form-label">Status Akun <span class="required">*</span></label>
+                            <select id="userFormStatus" name="status" class="admin-form-select" required>
+                                <option value="active">Aktif</option>
+                                <option value="inactive">Nonaktif</option>
+                            </select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="userFormPassword" class="admin-form-label">Kata Sandi</label>
+                            <input type="password" id="userFormPassword" name="password" class="admin-form-input" placeholder="Minimal 6 karakter" minlength="6" maxlength="100" autocomplete="new-password">
+                            <span class="admin-form-help" id="userFormPasswordHelp">Kosongkan untuk sandi bawaan (password123) saat tambah akun.</span>
+                        </div>
                     </div>
                 </div>
                 <div class="admin-modal-footer">
@@ -322,7 +399,7 @@
     <div class="admin-container">
         <div class="admin-footer-content">
             <div>
-                © 2026 SIM-MBG — Sistem Informasi
+                © {{ date('Y') }} SIM-MBG — Sistem Informasi
                 Manajemen Makan Bergizi Gratis.
             </div>
 

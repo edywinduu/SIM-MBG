@@ -24,14 +24,21 @@ class DashboardController extends Controller
         $totalStudents = Student::count();
         $totalSchools = School::count();
         $totalSppg = SppgUnit::count();
-        $totalStaff = User::whereIn('role', ['admin', 'sppg', 'guru', 'petugas', 'petugas_sppg'])->count();
+        $staffRoles = ['admin', 'sppg', 'guru', 'petugas', 'petugas_sppg'];
+        $totalStaff = User::whereIn('role', $staffRoles)->count();
 
         $kpi = [
             'total_students' => $totalStudents,
+            'active_students' => Student::where('recipient_status', 'active')->count(),
             'total_schools' => $totalSchools,
+            'active_schools' => School::where('status', 'active')->count(),
             'total_sppg' => $totalSppg,
+            'active_sppg' => SppgUnit::where('status', 'active')->count(),
             'total_staff' => $totalStaff,
+            'active_staff' => User::whereIn('role', $staffRoles)->where('status', 'active')->count(),
         ];
+
+        $academicPeriod = $this->resolveAcademicPeriod();
 
         // 2. Data Ringkas Sekolah Binaan (Eager loaded with SPPG and student counts)
         $schools = School::with('sppgUnit')
@@ -50,8 +57,33 @@ class DashboardController extends Controller
         return view('admin.dashboard', [
             'currentUser' => $currentUser,
             'kpi' => $kpi,
+            'academicPeriod' => $academicPeriod,
             'schools' => $schools,
             'activityLogs' => $activityLogs,
         ]);
+    }
+
+    /**
+     * Menentukan periode tahun ajaran dan semester berdasarkan tanggal berjalan.
+     *
+     * @return array{academic_year: string, semester_label: string}
+     */
+    private function resolveAcademicPeriod(): array
+    {
+        $now = now();
+        $year = $now->year;
+
+        if ($now->month >= 7) {
+            $academicYear = $year.'/'.($year + 1);
+            $semesterLabel = 'Semester Ganjil '.$academicYear;
+        } else {
+            $academicYear = ($year - 1).'/'.$year;
+            $semesterLabel = 'Semester Genap '.$academicYear;
+        }
+
+        return [
+            'academic_year' => $academicYear,
+            'semester_label' => $semesterLabel,
+        ];
     }
 }

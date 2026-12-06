@@ -87,7 +87,7 @@
                     <h1>Dashboard Administrator</h1>
                     <div class="admin-page-subtitle">
                         <span class="material-symbols-outlined" style="color: var(--color-primary); font-size: 18px;">calendar_month</span>
-                        <span>Tahun Ajaran 2026/2027 &bull; Wilayah Layanan Bali &bull; Zona Waktu WITA</span>
+                        <span>Tahun Ajaran {{ $academicPeriod['academic_year'] }} &bull; Wilayah Layanan Bali &bull; Zona Waktu WITA</span>
                     </div>
                 </div>
             </section>
@@ -100,7 +100,7 @@
                     </div>
                     <div class="notice-text">
                         <h4>Pembaruan Data Periodik Otomatis</h4>
-                        <p>Periode Data Aktif: Semester Ganjil 2026/2027 &bull; Seluruh data MBG disinkronkan otomatis setiap hari kerja.</p>
+                        <p>Periode Data Aktif: {{ $academicPeriod['semester_label'] }} &bull; Seluruh data MBG disinkronkan otomatis setiap hari kerja.</p>
                     </div>
                 </div>
                 <div class="notice-badge">
@@ -124,8 +124,8 @@
                     </div>
                     <div class="kpi-divider"></div>
                     <div class="kpi-footer">
-                        <span class="kpi-badge kpi-badge-up">&uarr; 12%</span>
-                        <span class="kpi-footer-text">dari bulan lalu</span>
+                        <span class="kpi-badge kpi-badge-up">{{ number_format($kpi['active_students'], 0, ',', '.') }} aktif</span>
+                        <span class="kpi-footer-text">status penerima aktif</span>
                     </div>
                 </article>
 
@@ -142,8 +142,8 @@
                     </div>
                     <div class="kpi-divider"></div>
                     <div class="kpi-footer">
-                        <span class="kpi-badge kpi-badge-up">&uarr; 3%</span>
-                        <span class="kpi-footer-text">dari bulan lalu</span>
+                        <span class="kpi-badge kpi-badge-up">{{ number_format($kpi['active_schools'], 0, ',', '.') }} aktif</span>
+                        <span class="kpi-footer-text">sekolah beroperasi</span>
                     </div>
                 </article>
 
@@ -160,8 +160,8 @@
                     </div>
                     <div class="kpi-divider"></div>
                     <div class="kpi-footer">
-                        <span class="kpi-badge kpi-badge-up">&uarr; 1</span>
-                        <span class="kpi-footer-text">dari bulan lalu</span>
+                        <span class="kpi-badge kpi-badge-up">{{ number_format($kpi['active_sppg'], 0, ',', '.') }} beroperasi</span>
+                        <span class="kpi-footer-text">unit aktif melayani</span>
                     </div>
                 </article>
 
@@ -178,8 +178,8 @@
                     </div>
                     <div class="kpi-divider"></div>
                     <div class="kpi-footer">
-                        <span class="kpi-badge kpi-badge-up">&uarr; 4</span>
-                        <span class="kpi-footer-text">dari bulan lalu</span>
+                        <span class="kpi-badge kpi-badge-up">{{ number_format($kpi['active_staff'], 0, ',', '.') }} aktif</span>
+                        <span class="kpi-footer-text">akun pengelola aktif</span>
                     </div>
                 </article>
             </section>
@@ -344,7 +344,7 @@
     <div class="admin-container">
         <div class="admin-footer-content">
             <div>
-                © 2026 SIM-MBG — Sistem Informasi
+                © {{ date('Y') }} SIM-MBG — Sistem Informasi
                 Manajemen Makan Bergizi Gratis.
             </div>
 

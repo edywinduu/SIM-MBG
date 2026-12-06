@@ -50,10 +50,10 @@
             <!-- Profil Admin Ringkas & Logout -->
             <div class="nav-actions">
                 <div class="admin-user-chip">
-                    <div class="admin-user-avatar">A</div>
+                    <div class="admin-user-avatar">{{ strtoupper(substr(auth()->user()->full_name ?? auth()->user()->username ?? 'A', 0, 1)) }}</div>
                     <div class="admin-user-meta">
-                        <span class="admin-user-name admin-display-name">Atmind Admin</span>
-                        <span class="admin-user-role">Administrator</span>
+                        <span class="admin-user-name admin-display-name">{{ auth()->user()->full_name ?? auth()->user()->username ?? 'Administrator' }}</span>
+                        <span class="admin-user-role">{{ ucfirst(auth()->user()->role ?? 'Administrator') }}</span>
                     </div>
                 </div>
 
@@ -96,6 +96,19 @@
                 </div>
             </section>
 
+            @if(session('success'))
+                <div style="background-color: #ECFDF5; border-left: 4px solid #10B981; color: #065F46; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-sm);">
+                    <span class="material-symbols-outlined" style="font-size: 20px; color: #10B981;">check_circle</span>
+                    <span>{{ session('success') }}</span>
+                </div>
+            @endif
+            @if(session('error'))
+                <div style="background-color: #FEF2F2; border-left: 4px solid #EF4444; color: #991B1B; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-sm);">
+                    <span class="material-symbols-outlined" style="font-size: 20px; color: #EF4444;">error</span>
+                    <span>{{ session('error') }}</span>
+                </div>
+            @endif
+
             
             <section class="kpi-grid-3" style="grid-template-columns: repeat(2, 1fr);" aria-label="Ringkasan SPPG">
                 <article class="kpi-card">
@@ -105,7 +118,7 @@
                         </div>
                         <div class="kpi-meta">
                             <span class="kpi-label">Total Unit Sentra SPPG</span>
-                            <div class="kpi-value" id="kpiTotalSppgPage">0</div>
+                            <div class="kpi-value" id="kpiTotalSppgPage">{{ number_format($recap['total'], 0, ',', '.') }}</div>
                         </div>
                     </div>
                     <div class="kpi-divider"></div>
@@ -121,7 +134,7 @@
                         </div>
                         <div class="kpi-meta">
                             <span class="kpi-label">Total Kapasitas Produksi</span>
-                            <div class="kpi-value" id="kpiKapasitasPorsi">0 Porsi/Hari</div>
+                            <div class="kpi-value" id="kpiKapasitasPorsi">{{ number_format($recap['total_capacity'], 0, ',', '.') }} Porsi/Hari</div>
                         </div>
                     </div>
                     <div class="kpi-divider"></div>
@@ -144,6 +157,7 @@
                                 type="text"
                                 class="search-input"
                                 id="sppgSearchInput"
+                                value="{{ $search ?? '' }}"
                                 placeholder="Cari nama unit SPPG, kode, atau alamat..."
                             >
                         </div>
@@ -151,15 +165,19 @@
                         
                         <select class="filter-select" id="sppgRegencyFilter" aria-label="Filter berdasarkan Wilayah">
                             <option value="">Semua Wilayah</option>
-                            <option value="Kota Denpasar">Kota Denpasar</option>
-                            <option value="Kab. Badung">Kab. Badung</option>
+                            @foreach($regencies as $regency)
+                                <option value="{{ $regency }}" {{ ($regencyFilter ?? '') === $regency ? 'selected' : '' }}>
+                                    {{ $regency }}
+                                </option>
+                            @endforeach
                         </select>
 
                         
                         <select class="filter-select" id="sppgStatusFilter" aria-label="Filter berdasarkan Status">
                             <option value="">Semua Status</option>
-                            <option value="Aktif">Aktif</option>
-                            <option value="Pemeliharaan">Pemeliharaan</option>
+                            <option value="active" {{ ($statusFilter ?? '') === 'active' ? 'selected' : '' }}>Aktif</option>
+                            <option value="maintenance" {{ ($statusFilter ?? '') === 'maintenance' ? 'selected' : '' }}>Pemeliharaan</option>
+                            <option value="inactive" {{ ($statusFilter ?? '') === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
                         </select>
                     </div>
                 </div>
@@ -180,7 +198,53 @@
                             </tr>
                         </thead>
                         <tbody id="sppgTableBody">
-                            
+                            @forelse($sppgUnits as $sp)
+                                @php
+                                    $statusClass = match ($sp->status) {
+                                        'active' => 'badge-status-active',
+                                        'maintenance' => 'badge-status-process',
+                                        default => 'badge-status-inactive',
+                                    };
+                                    $statusLabel = match ($sp->status) {
+                                        'active' => 'Aktif',
+                                        'maintenance' => 'Pemeliharaan',
+                                        default => 'Nonaktif',
+                                    };
+                                @endphp
+                                <tr data-sppg-id="{{ $sp->id }}">
+                                    <td class="col-no">{{ $sppgUnits->firstItem() + $loop->index }}</td>
+                                    <td>
+                                        <div class="cell-title">{{ $sp->name }}</div>
+                                        <div class="cell-sub">Kode: {{ $sp->code }} &bull; PJ: {{ $sp->contact_person ?: '-' }} ({{ $sp->phone ?: '-' }})</div>
+                                    </td>
+                                    <td><strong>{{ $sp->region }}</strong></td>
+                                    <td style="max-width: 200px; font-size: 13px;">{{ $sp->address ?? '-' }}</td>
+                                    <td>
+                                        <strong>{{ number_format($sp->capacity, 0, ',', '.') }}</strong> <span class="cell-sub">porsi/hari</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-primary">{{ number_format($sp->schools_count, 0, ',', '.') }} Sekolah</span>
+                                    </td>
+                                    <td><span class="badge-status {{ $statusClass }}">{{ $statusLabel }}</span></td>
+                                    <td class="col-actions">
+                                        <div class="btn-action-group">
+                                            <button type="button" class="btn-icon-action" data-edit-id="{{ $sp->id }}" title="Edit SPPG">
+                                                <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
+                                            </button>
+                                            <button type="button" class="btn-icon-action delete" data-delete-id="{{ $sp->id }}" data-sppg-name="{{ $sp->name }}" data-sppg-code="{{ $sp->code }}" title="Hapus SPPG">
+                                                <span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" style="text-align: center; padding: 40px; color: var(--color-muted);">
+                                        <span class="material-symbols-outlined" style="font-size: 36px; display: block; margin-bottom: 8px;">kitchen</span>
+                                        Tidak ada data SPPG yang cocok.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -188,10 +252,18 @@
                 
                 <div class="admin-pagination">
                     <div class="pagination-info" id="sppgPaginationInfo">
-                        Menampilkan 0–0 dari 0 unit SPPG
+                        Menampilkan {{ $sppgUnits->firstItem() ?? 0 }}–{{ $sppgUnits->lastItem() ?? 0 }} dari {{ $sppgUnits->total() }} unit SPPG
                     </div>
-                    <div class="pagination-controls" id="sppgPaginationControls">
-                        
+                    <div class="pagination-controls" id="sppgPaginationControls" data-current-page="{{ $sppgUnits->currentPage() }}" data-last-page="{{ $sppgUnits->lastPage() }}">
+                        <button type="button" class="btn-page" {{ $sppgUnits->onFirstPage() ? 'disabled' : '' }} id="btnPrevPage">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">chevron_left</span>
+                        </button>
+                        @for($p = 1; $p <= $sppgUnits->lastPage(); $p++)
+                            <button type="button" class="btn-page {{ $p === $sppgUnits->currentPage() ? 'active' : '' }}" data-page="{{ $p }}">{{ $p }}</button>
+                        @endfor
+                        <button type="button" class="btn-page" {{ !$sppgUnits->hasMorePages() ? 'disabled' : '' }} id="btnNextPage">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">chevron_right</span>
+                        </button>
                     </div>
                 </div>
             </section>
@@ -207,64 +279,73 @@
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <form id="sppgForm">
-                <input type="hidden" id="sppgFormId">
+            <form id="sppgForm" method="POST" action="{{ route('admin.sppg.store') }}">
+                @csrf
+                <input type="hidden" id="sppgFormId" name="sppg_id">
                 <div class="admin-modal-body">
                     <div class="form-grid-2">
                         <div class="admin-form-group">
                             <label for="sppgFormCode" class="admin-form-label">Kode SPPG <span class="required">*</span></label>
-                            <input type="text" id="sppgFormCode" class="admin-form-input" placeholder="Contoh: SPPG-DPS-01" required>
+                            <input type="text" id="sppgFormCode" name="code" class="admin-form-input" placeholder="Contoh: SPPG-DPS-01" required maxlength="30">
                         </div>
                         <div class="admin-form-group">
                             <label for="sppgFormName" class="admin-form-label">Nama Sentra SPPG <span class="required">*</span></label>
-                            <input type="text" id="sppgFormName" class="admin-form-input" placeholder="Contoh: SPPG Denpasar Barat 01" required>
+                            <input type="text" id="sppgFormName" name="name" class="admin-form-input" placeholder="Contoh: SPPG Denpasar Barat 01" required>
                         </div>
                     </div>
 
                     <div class="form-grid-2">
                         <div class="admin-form-group">
                             <label for="sppgFormRegency" class="admin-form-label">Kabupaten / Wilayah <span class="required">*</span></label>
-                            <select id="sppgFormRegency" class="admin-form-select" required>
+                            @php
+                                $defaultRegions = [
+                                    'Kota Denpasar',
+                                    'Kab. Badung',
+                                    'Kab. Bangli',
+                                    'Kab. Buleleng',
+                                    'Kab. Gianyar',
+                                    'Kab. Jembrana',
+                                    'Kab. Karangasem',
+                                    'Kab. Klungkung',
+                                    'Kab. Tabanan',
+                                ];
+                                $allRegionOptions = collect($defaultRegions)->merge($regencies)->unique()->values();
+                            @endphp
+                            <select id="sppgFormRegency" name="region" class="admin-form-select" required>
                                 <option value="" disabled selected>Pilih Wilayah</option>
-                                <option value="Kota Denpasar">Kota Denpasar</option>
-                                <option value="Kab. Badung">Kab. Badung</option>
-                                <option value="Kab. Bangli">Kab. Bangli</option>
-                                <option value="Kab. Buleleng">Kab. Buleleng</option>
-                                <option value="Kab. Gianyar">Kab. Gianyar</option>
-                                <option value="Kab. Jembrana">Kab. Jembrana</option>
-                                <option value="Kab. Karangasem">Kab. Karangasem</option>
-                                <option value="Kab. Klungkung">Kab. Klungkung</option>
-                                <option value="Kab. Tabanan">Kab. Tabanan</option>
-
+                                @foreach($allRegionOptions as $regionOption)
+                                    <option value="{{ $regionOption }}">{{ $regionOption }}</option>
+                                @endforeach
                             </select>
                         </div>
                         <div class="admin-form-group">
                             <label for="sppgFormCapacity" class="admin-form-label">Kapasitas Produksi (Porsi/Hari) <span class="required">*</span></label>
-                            <input type="number" id="sppgFormCapacity" class="admin-form-input" placeholder="Contoh: 3500" required min="100">
+                            <input type="number" id="sppgFormCapacity" name="capacity" class="admin-form-input" placeholder="Contoh: 3500" required min="1">
                         </div>
                     </div>
 
                     <div class="form-grid-2">
                         <div class="admin-form-group">
                             <label for="sppgFormContact" class="admin-form-label">Nama Penanggung Jawab</label>
-                            <input type="text" id="sppgFormContact" class="admin-form-input" placeholder="Contoh: I Wayan Sudarma">
+                            <input type="text" id="sppgFormContact" name="contact_person" class="admin-form-input" placeholder="Contoh: I Wayan Sudarma">
                         </div>
                         <div class="admin-form-group">
                             <label for="sppgFormPhone" class="admin-form-label">No. Telepon / WhatsApp</label>
-                            <input type="tel" id="sppgFormPhone" class="admin-form-input" placeholder="Contoh: 081234567890">
+                            <input type="tel" id="sppgFormPhone" name="phone" class="admin-form-input" placeholder="Contoh: 081234567890" maxlength="20">
                         </div>
                     </div>
 
                     <div class="admin-form-group">
                         <label for="sppgFormAddress" class="admin-form-label">Alamat Lengkap Dapur SPPG <span class="required">*</span></label>
-                        <input type="text" id="sppgFormAddress" class="admin-form-input" placeholder="Contoh: Jl. Gunung Agung No. 45, Denpasar" required>
+                        <input type="text" id="sppgFormAddress" name="address" class="admin-form-input" placeholder="Contoh: Jl. Gunung Agung No. 45, Denpasar" required>
                     </div>
 
                     <div class="admin-form-group">
                         <label for="sppgFormStatus" class="admin-form-label">Status Operasional <span class="required">*</span></label>
-                        <select id="sppgFormStatus" class="admin-form-select" required>
-                            <option value="Aktif">Aktif</option>
-                            <option value="Pemeliharaan">Pemeliharaan / Audit</option>
+                        <select id="sppgFormStatus" name="status" class="admin-form-select" required>
+                            <option value="active">Aktif</option>
+                            <option value="maintenance">Pemeliharaan / Audit</option>
+                            <option value="inactive">Nonaktif</option>
                         </select>
                     </div>
                 </div>
@@ -309,7 +390,7 @@
     <div class="admin-container">
         <div class="admin-footer-content">
             <div>
-                © 2026 SIM-MBG — Sistem Informasi
+                © {{ date('Y') }} SIM-MBG — Sistem Informasi
                 Manajemen Makan Bergizi Gratis.
             </div>
 

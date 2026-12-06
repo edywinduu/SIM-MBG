@@ -53,14 +53,30 @@ Route::middleware(['auth'])->group(function () {
             return redirect()->route('admin.dashboard');
         });
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
         Route::get('/schools', [AdminSchoolController::class, 'index'])->name('schools');
+        Route::post('/schools', [AdminSchoolController::class, 'store'])->name('schools.store');
+        Route::get('/schools/{id}', [AdminSchoolController::class, 'show'])->name('schools.show');
+        Route::put('/schools/{id}', [AdminSchoolController::class, 'update'])->name('schools.update');
+        Route::delete('/schools/{id}', [AdminSchoolController::class, 'destroy'])->name('schools.destroy');
+
         Route::get('/sppg', [AdminSppgController::class, 'index'])->name('sppg');
+        Route::post('/sppg', [AdminSppgController::class, 'store'])->name('sppg.store');
+        Route::get('/sppg/{id}', [AdminSppgController::class, 'show'])->name('sppg.show');
+        Route::put('/sppg/{id}', [AdminSppgController::class, 'update'])->name('sppg.update');
+        Route::delete('/sppg/{id}', [AdminSppgController::class, 'destroy'])->name('sppg.destroy');
+
         Route::get('/students', [AdminStudentController::class, 'index'])->name('students');
         Route::post('/students', [AdminStudentController::class, 'store'])->name('students.store');
         Route::get('/students/{id}', [AdminStudentController::class, 'show'])->name('students.show');
         Route::put('/students/{id}', [AdminStudentController::class, 'update'])->name('students.update');
         Route::delete('/students/{id}', [AdminStudentController::class, 'destroy'])->name('students.destroy');
+
         Route::get('/users', [AdminUserController::class, 'index'])->name('users');
+        Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
+        Route::get('/users/{id}', [AdminUserController::class, 'show'])->name('users.show');
+        Route::put('/users/{id}', [AdminUserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{id}', [AdminUserController::class, 'destroy'])->name('users.destroy');
     });
 
     // ----------------------------------------------------------------------

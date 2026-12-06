@@ -284,7 +284,7 @@
                                             <button type="button" class="btn-icon-action" data-edit-id="{{ $st->id }}" title="Edit Siswa">
                                                 <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
                                             </button>
-                                            <button type="button" class="btn-icon-action delete" data-delete-id="{{ $st->id }}" title="Hapus Siswa">
+                                            <button type="button" class="btn-icon-action delete" data-delete-id="{{ $st->id }}" data-student-name="{{ $st->name }}" data-student-nisn="{{ $st->nisn }}" title="Hapus Siswa">
                                                 <span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
                                             </button>
                                         </div>
@@ -428,7 +428,7 @@
     <div class="admin-container">
         <div class="admin-footer-content">
             <div>
-                © 2026 SIM-MBG — Sistem Informasi
+                © {{ date('Y') }} SIM-MBG — Sistem Informasi
                 Manajemen Makan Bergizi Gratis.
             </div>
 

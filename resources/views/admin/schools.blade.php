@@ -50,10 +50,10 @@
             <!-- Profil Admin Ringkas & Logout -->
             <div class="nav-actions">
                 <div class="admin-user-chip">
-                    <div class="admin-user-avatar">A</div>
+                    <div class="admin-user-avatar">{{ strtoupper(substr(auth()->user()->full_name ?? auth()->user()->username ?? 'A', 0, 1)) }}</div>
                     <div class="admin-user-meta">
-                        <span class="admin-user-name admin-display-name">Atmind Admin</span>
-                        <span class="admin-user-role">Administrator</span>
+                        <span class="admin-user-name admin-display-name">{{ auth()->user()->full_name ?? auth()->user()->username ?? 'Administrator' }}</span>
+                        <span class="admin-user-role">{{ ucfirst(auth()->user()->role ?? 'Administrator') }}</span>
                     </div>
                 </div>
 
@@ -96,6 +96,19 @@
                 </div>
             </section>
 
+            @if(session('success'))
+                <div style="background-color: #ECFDF5; border-left: 4px solid #10B981; color: #065F46; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-sm);">
+                    <span class="material-symbols-outlined" style="font-size: 20px; color: #10B981;">check_circle</span>
+                    <span>{{ session('success') }}</span>
+                </div>
+            @endif
+            @if(session('error'))
+                <div style="background-color: #FEF2F2; border-left: 4px solid #EF4444; color: #991B1B; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-sm);">
+                    <span class="material-symbols-outlined" style="font-size: 20px; color: #EF4444;">error</span>
+                    <span>{{ session('error') }}</span>
+                </div>
+            @endif
+
             
             <section class="kpi-grid-3" style="grid-template-columns: repeat(2, 1fr);" aria-label="Ringkasan Sekolah">
                 <article class="kpi-card">
@@ -105,12 +118,12 @@
                         </div>
                         <div class="kpi-meta">
                             <span class="kpi-label">Total Sekolah Terdata</span>
-                            <div class="kpi-value" id="kpiTotalSekolahPage">0</div>
+                            <div class="kpi-value" id="kpiTotalSekolahPage">{{ number_format($recap['total'], 0, ',', '.') }}</div>
                         </div>
                     </div>
                     <div class="kpi-divider"></div>
                     <div class="kpi-footer">
-                        <span class="kpi-footer-text">Meliputi jenjang SD, SMP, dan SMA/SMK</span>
+                        <span class="kpi-footer-text">Meliputi jenjang SD, SMP, dan SMA</span>
                     </div>
                 </article>
 
@@ -121,7 +134,7 @@
                         </div>
                         <div class="kpi-meta">
                             <span class="kpi-label">Sekolah Aktif Terlayani</span>
-                            <div class="kpi-value" id="kpiSekolahAktif">0 Terlayani</div>
+                            <div class="kpi-value" id="kpiSekolahAktif">{{ number_format($recap['active'], 0, ',', '.') }} Terlayani</div>
                         </div>
                     </div>
                     <div class="kpi-divider"></div>
@@ -144,6 +157,7 @@
                                 type="text"
                                 class="search-input"
                                 id="schoolSearchInput"
+                                value="{{ $search ?? '' }}"
                                 placeholder="Cari nama sekolah, NPSN, atau alamat..."
                             >
                         </div>
@@ -151,15 +165,19 @@
                         
                         <select class="filter-select" id="schoolRegencyFilter" aria-label="Filter berdasarkan Wilayah">
                             <option value="">Semua Wilayah</option>
-                            <option value="Kota Denpasar">Kota Denpasar</option>
-                            <option value="Kab. Badung">Kab. Badung</option>
+                            @foreach($regencies as $regency)
+                                <option value="{{ $regency }}" {{ ($regencyFilter ?? '') === $regency ? 'selected' : '' }}>
+                                    {{ $regency }}
+                                </option>
+                            @endforeach
                         </select>
 
                         
                         <select class="filter-select" id="schoolStatusFilter" aria-label="Filter berdasarkan Status">
                             <option value="">Semua Status</option>
-                            <option value="Aktif">Aktif</option>
-                            <option value="Proses">Proses Verifikasi</option>
+                            <option value="active" {{ ($statusFilter ?? '') === 'active' ? 'selected' : '' }}>Aktif</option>
+                            <option value="pending" {{ ($statusFilter ?? '') === 'pending' ? 'selected' : '' }}>Proses Verifikasi</option>
+                            <option value="inactive" {{ ($statusFilter ?? '') === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
                         </select>
                     </div>
                 </div>
@@ -172,14 +190,62 @@
                                 <th class="col-no">NO</th>
                                 <th>NAMA SEKOLAH</th>
                                 <th>KABUPATEN-KOTA</th>
-                                <th>ESTIMASI SISWA</th>
+                                <th>JUMLAH SISWA</th>
                                 <th>SPPG MITRA</th>
                                 <th>STATUS</th>
                                 <th class="col-actions">AKSI</th>
                             </tr>
                         </thead>
                         <tbody id="schoolsTableBody">
-                            
+                            @forelse($schools as $sch)
+                                @php
+                                    $statusClass = match ($sch->status) {
+                                        'active' => 'badge-status-active',
+                                        'pending' => 'badge-status-process',
+                                        default => 'badge-status-inactive',
+                                    };
+                                    $statusLabel = match ($sch->status) {
+                                        'active' => 'Aktif',
+                                        'pending' => 'Proses',
+                                        default => 'Nonaktif',
+                                    };
+                                @endphp
+                                <tr data-school-id="{{ $sch->id }}">
+                                    <td class="col-no">{{ $schools->firstItem() + $loop->index }}</td>
+                                    <td>
+                                        <div class="cell-title">{{ $sch->name }}</div>
+                                        <div class="cell-sub">{{ $sch->education_level }} &bull; NPSN: {{ $sch->npsn }} &bull; {{ $sch->address ?? '-' }}</div>
+                                    </td>
+                                    <td>
+                                        <strong>{{ $sch->city }}</strong>
+                                        <div class="cell-sub">Kec. {{ $sch->district }}</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-primary">{{ number_format($sch->students_count, 0, ',', '.') }} Siswa</span>
+                                    </td>
+                                    <td>
+                                        <div class="cell-title" style="font-size: 13px;">{{ $sch->sppgUnit?->name ?? 'Belum Ditugaskan' }}</div>
+                                    </td>
+                                    <td><span class="badge-status {{ $statusClass }}">{{ $statusLabel }}</span></td>
+                                    <td class="col-actions">
+                                        <div class="btn-action-group">
+                                            <button type="button" class="btn-icon-action" data-edit-id="{{ $sch->id }}" title="Edit Sekolah">
+                                                <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
+                                            </button>
+                                            <button type="button" class="btn-icon-action delete" data-delete-id="{{ $sch->id }}" data-school-name="{{ $sch->name }}" data-school-npsn="{{ $sch->npsn }}" title="Hapus Sekolah">
+                                                <span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" style="text-align: center; padding: 40px; color: var(--color-muted);">
+                                        <span class="material-symbols-outlined" style="font-size: 36px; display: block; margin-bottom: 8px;">domain_disabled</span>
+                                        Tidak ada data sekolah yang cocok.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -187,10 +253,18 @@
                 
                 <div class="admin-pagination">
                     <div class="pagination-info" id="schoolPaginationInfo">
-                        Menampilkan 0–0 dari 0 sekolah
+                        Menampilkan {{ $schools->firstItem() ?? 0 }}–{{ $schools->lastItem() ?? 0 }} dari {{ $schools->total() }} sekolah
                     </div>
-                    <div class="pagination-controls" id="schoolPaginationControls">
-                        
+                    <div class="pagination-controls" id="schoolPaginationControls" data-current-page="{{ $schools->currentPage() }}" data-last-page="{{ $schools->lastPage() }}">
+                        <button type="button" class="btn-page" {{ $schools->onFirstPage() ? 'disabled' : '' }} id="btnPrevPage">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">chevron_left</span>
+                        </button>
+                        @for($p = 1; $p <= $schools->lastPage(); $p++)
+                            <button type="button" class="btn-page {{ $p === $schools->currentPage() ? 'active' : '' }}" data-page="{{ $p }}">{{ $p }}</button>
+                        @endfor
+                        <button type="button" class="btn-page" {{ !$schools->hasMorePages() ? 'disabled' : '' }} id="btnNextPage">
+                            <span class="material-symbols-outlined" style="font-size: 18px;">chevron_right</span>
+                        </button>
                     </div>
                 </div>
             </section>
@@ -206,57 +280,92 @@
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <form id="schoolForm">
-                <input type="hidden" id="schoolFormId">
+            <form id="schoolForm" method="POST" action="{{ route('admin.schools.store') }}">
+                @csrf
+                <input type="hidden" id="schoolFormId" name="school_id">
                 <div class="admin-modal-body">
                     <div class="form-grid-2">
                         <div class="admin-form-group">
                             <label for="schoolFormNpsn" class="admin-form-label">NPSN <span class="required">*</span></label>
-                            <input type="text" id="schoolFormNpsn" class="admin-form-input" placeholder="Contoh: 50103120" required maxlength="8">
-                            <span class="admin-form-help">Nomor Pokok Sekolah Nasional (8 digit)</span>
+                            <input type="text" id="schoolFormNpsn" name="npsn" class="admin-form-input" placeholder="Contoh: 50103120" required maxlength="12">
+                            <span class="admin-form-help">Nomor Pokok Sekolah Nasional (8-12 digit)</span>
                         </div>
                         <div class="admin-form-group">
                             <label for="schoolFormName" class="admin-form-label">Nama Sekolah <span class="required">*</span></label>
-                            <input type="text" id="schoolFormName" class="admin-form-input" placeholder="Contoh: SMA Negeri 1 Denpasar" required>
+                            <input type="text" id="schoolFormName" name="name" class="admin-form-input" placeholder="Contoh: SMA Negeri 1 Denpasar" required>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="admin-form-group">
+                            <label for="schoolFormLevel" class="admin-form-label">Jenjang Pendidikan <span class="required">*</span></label>
+                            <select id="schoolFormLevel" name="education_level" class="admin-form-select" required>
+                                <option value="" disabled selected>Pilih Jenjang</option>
+                                <option value="SD">SD</option>
+                                <option value="SMP">SMP</option>
+                                <option value="SMA">SMA</option>
+                            </select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="schoolFormDistrict" class="admin-form-label">Kecamatan <span class="required">*</span></label>
+                            <input type="text" id="schoolFormDistrict" name="district" class="admin-form-input" placeholder="Contoh: Denpasar Barat" required>
                         </div>
                     </div>
 
                     <div class="form-grid-2">
                         <div class="admin-form-group">
                             <label for="schoolFormRegency" class="admin-form-label">Kabupaten / Kota <span class="required">*</span></label>
-                            <select id="schoolFormRegency" class="admin-form-select" required>
+                            @php
+                                $defaultCities = [
+                                    'Kota Denpasar',
+                                    'Kab. Badung',
+                                    'Kab. Bangli',
+                                    'Kab. Buleleng',
+                                    'Kab. Gianyar',
+                                    'Kab. Jembrana',
+                                    'Kab. Karangasem',
+                                    'Kab. Klungkung',
+                                    'Kab. Tabanan',
+                                ];
+                                $allCityOptions = collect($defaultCities)->merge($regencies)->unique()->values();
+                            @endphp
+                            <select id="schoolFormRegency" name="city" class="admin-form-select" required>
                                 <option value="" disabled selected>Pilih Kabupaten/Kota</option>
-                                <option value="Kota Denpasar">Kota Denpasar</option>
-                                <option value="Kab. Badung">Kab. Badung</option>
-                                <option value="Kab. Bangli">Kab. Bangli</option>
-                                <option value="Kab. Buleleng">Kab. Buleleng</option>
-                                <option value="Kab. Gianyar">Kab. Gianyar</option>
-                                <option value="Kab. Jembrana">Kab. Jembrana</option>
-                                <option value="Kab. Karangasem">Kab. Karangasem</option>
-                                <option value="Kab. Klungkung">Kab. Klungkung</option>
-                                <option value="Kab. Tabanan">Kab. Tabanan</option>
+                                @foreach($allCityOptions as $cityOption)
+                                    <option value="{{ $cityOption }}">{{ $cityOption }}</option>
+                                @endforeach
                             </select>
                         </div>
                         <div class="admin-form-group">
                             <label for="schoolFormSppg" class="admin-form-label">Sentra SPPG Mitra <span class="required">*</span></label>
-                            <select id="schoolFormSppg" class="admin-form-select" required>
+                            <select id="schoolFormSppg" name="sppg_id" class="admin-form-select" required>
                                 <option value="" disabled selected>Pilih SPPG Mitra</option>
+                                @foreach($sppgUnits as $sppg)
+                                    <option value="{{ $sppg->id }}">{{ $sppg->name }} ({{ $sppg->region }})</option>
+                                @endforeach
                             </select>
                             <span class="admin-form-help">Sentra penyedia porsi gizi harian</span>
                         </div>
                     </div>
 
-                    <div class="admin-form-group">
-                        <label for="schoolFormAddress" class="admin-form-label">Alamat Lengkap Sekolah <span class="required">*</span></label>
-                        <input type="text" id="schoolFormAddress" class="admin-form-input" placeholder="Contoh: Jl. Kamboja No. 4, Denpasar" required>
+                    <div class="form-grid-2">
+                        <div class="admin-form-group">
+                            <label for="schoolFormPic" class="admin-form-label">Penanggung Jawab Sekolah</label>
+                            <input type="text" id="schoolFormPic" name="pic_name" class="admin-form-input" placeholder="Contoh: I Nyoman Sukra">
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="schoolFormStatus" class="admin-form-label">Status Operasional <span class="required">*</span></label>
+                            <select id="schoolFormStatus" name="status" class="admin-form-select" required>
+                                <option value="active">Aktif</option>
+                                <option value="pending">Proses Verifikasi</option>
+                                <option value="inactive">Nonaktif</option>
+                            </select>
+                        </div>
                     </div>
 
                     <div class="admin-form-group">
-                        <label for="schoolFormStatus" class="admin-form-label">Status Operasional <span class="required">*</span></label>
-                        <select id="schoolFormStatus" class="admin-form-select" required>
-                            <option value="Aktif">Aktif</option>
-                            <option value="Proses">Proses Verifikasi</option>
-                        </select>
+                        <label for="schoolFormAddress" class="admin-form-label">Alamat Lengkap Sekolah <span class="required">*</span></label>
+                        <input type="text" id="schoolFormAddress" name="address" class="admin-form-input" placeholder="Contoh: Jl. Kamboja No. 4, Denpasar" required>
                     </div>
                 </div>
                 <div class="admin-modal-footer">
@@ -300,7 +409,7 @@
     <div class="admin-container">
         <div class="admin-footer-content">
             <div>
-                © 2026 SIM-MBG — Sistem Informasi
+                © {{ date('Y') }} SIM-MBG — Sistem Informasi
                 Manajemen Makan Bergizi Gratis.
             </div>
 
