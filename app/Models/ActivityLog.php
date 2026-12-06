@@ -12,7 +12,7 @@ class ActivityLog extends Model
 
     protected $table = 'activity_logs';
 
-    const UPDATED_AT = null;
+    public $timestamps = false;
 
     protected $fillable = [
         'sppg_id',
@@ -22,10 +22,18 @@ class ActivityLog extends Model
         'created_at',
     ];
 
+    /**
+     * The attributes that should be cast.
+     *
+     * @var array<string, string>
+     */
     protected $casts = [
         'created_at' => 'datetime',
     ];
 
+    /**
+     * Get the SPPG unit associated with the activity log.
+     */
     public function sppgUnit(): BelongsTo
     {
         return $this->belongsTo(SppgUnit::class, 'sppg_id');
