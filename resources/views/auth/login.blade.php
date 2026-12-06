@@ -132,6 +132,16 @@
                     </button>
                 </form>
 
+                <div class="auth-demo-section">
+                    <div class="auth-divider">
+                        <span>atau</span>
+                    </div>
+                    <a href="{{ route('demo') }}" class="btn btn-demo-link" id="demoLoginLink">
+                        <span class="material-symbols-outlined btn-icon" aria-hidden="true">bolt</span>
+                        <span>Masuk Cepat (Mode Demo)</span>
+                    </a>
+                </div>
+
                 
                 <div class="auth-card-footer">
                     @if(request()->is('sppg*') || request('role') === 'sppg')

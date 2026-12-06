@@ -597,3 +597,212 @@
     justify-content: center;
   }
 }
+
+/* ==========================================
+   DEMO LOGIN BUTTON & /demo PAGE
+   ========================================== */
+
+.auth-demo-section {
+  margin-top: var(--space-16);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-bottom: var(--space-14);
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-border-subtle);
+}
+
+.btn-demo-link {
+  width: 100%;
+  height: 46px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  background: linear-gradient(135deg, rgba(41, 115, 115, 0.08), rgba(133, 255, 199, 0.22));
+  color: var(--color-primary);
+  border: 1.5px solid rgba(41, 115, 115, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  text-decoration: none;
+  transition: all var(--transition-fast);
+}
+
+.btn-demo-link:hover {
+  background: linear-gradient(135deg, rgba(41, 115, 115, 0.14), rgba(133, 255, 199, 0.34));
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(41, 115, 115, 0.14);
+}
+
+.btn-demo-link .btn-icon {
+  font-size: 19px;
+}
+
+.auth-subtitle {
+  margin: var(--space-10) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+.demo-logo-badge {
+  background: linear-gradient(135deg, rgba(255, 133, 82, 0.14), rgba(133, 255, 199, 0.28));
+  border-color: rgba(255, 133, 82, 0.28);
+}
+
+.demo-badge-icon {
+  font-size: 32px;
+  color: var(--color-primary);
+}
+
+.demo-role-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.demo-role-form {
+  margin: 0;
+}
+
+.demo-role-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-14);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background-color: var(--color-bg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.demo-role-card:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background-color: var(--color-white);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(41, 115, 115, 0.12);
+}
+
+.demo-role-card:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.demo-role-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.demo-role-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.demo-role-icon .material-symbols-outlined {
+  font-size: 24px;
+}
+
+.demo-icon-student {
+  background-color: rgba(41, 115, 115, 0.12);
+  color: var(--color-primary);
+}
+
+.demo-icon-sppg {
+  background-color: rgba(255, 133, 82, 0.16);
+  color: var(--color-accent);
+}
+
+.demo-icon-admin {
+  background-color: rgba(15, 23, 42, 0.08);
+  color: var(--color-heading);
+}
+
+.demo-role-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.demo-role-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.demo-role-title {
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.demo-role-username {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
+  background-color: rgba(41, 115, 115, 0.1);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.demo-role-unavailable {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-danger);
+  background-color: var(--color-danger-bg);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.demo-role-desc {
+  font-size: var(--font-size-xs);
+  color: var(--color-muted);
+  line-height: 1.45;
+}
+
+.demo-role-account {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.demo-role-arrow {
+  color: var(--color-muted);
+  font-size: 20px;
+  flex-shrink: 0;
+  transition: transform var(--transition-fast), color var(--transition-fast);
+}
+
+.demo-role-card:hover:not(:disabled) .demo-role-arrow {
+  color: var(--color-primary);
+  transform: translateX(3px);
+}

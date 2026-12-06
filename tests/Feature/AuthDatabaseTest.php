@@ -36,4 +36,39 @@ class AuthDatabaseTest extends TestCase
                 'role' => 'student',
             ]);
     }
+
+    public function test_login_page_displays_demo_button(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertStatus(200)
+            ->assertSee(route('demo'), false)
+            ->assertSee('Mode Demo');
+    }
+
+    public function test_demo_page_can_be_rendered(): void
+    {
+        $response = $this->get('/demo');
+
+        $response->assertStatus(200)
+            ->assertSee('Mode Demo Cepat')
+            ->assertSee(route('demo.login'), false);
+    }
+
+    public function test_user_can_quick_login_via_demo_for_each_role(): void
+    {
+        $roleRedirects = [
+            'student' => route('student.dashboard'),
+            'sppg' => route('sppg.dashboard'),
+            'admin' => route('admin.dashboard'),
+        ];
+
+        foreach ($roleRedirects as $role => $expectedRedirect) {
+            $response = $this->post('/demo/login', ['role' => $role]);
+
+            $response->assertRedirect($expectedRedirect);
+            $this->assertAuthenticated();
+            $this->post('/logout');
+        }
+    }
 }

@@ -32,6 +32,37 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
+    public function showDemo()
+    {
+        $demoAccounts = [
+            'student' => $this->resolveDemoUser('student'),
+            'sppg' => $this->resolveDemoUser('sppg'),
+            'admin' => $this->resolveDemoUser('admin'),
+        ];
+
+        return view('auth.demo', compact('demoAccounts'));
+    }
+
+    public function demoLogin(Request $request)
+    {
+        $validated = $request->validate([
+            'role' => ['required', 'string', 'in:student,sppg,admin'],
+        ]);
+
+        $user = $this->resolveDemoUser($validated['role']);
+
+        if (! $user) {
+            return back()->withErrors([
+                'demo' => 'Akun demo untuk peran tersebut belum tersedia. Jalankan seeder database terlebih dahulu.',
+            ]);
+        }
+
+        Auth::login($user, false);
+        $request->session()->regenerate();
+
+        return redirect()->intended($this->redirectPathForUser($user));
+    }
+
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -99,12 +130,7 @@ class AuthController extends Controller
 
             $request->session()->regenerate();
 
-            $targetUrl = match (strtolower($user->role ?? '')) {
-                'admin' => route('admin.dashboard'),
-                'sppg', 'guru', 'petugas' => route('sppg.dashboard'),
-                'student', 'siswa' => route('student.dashboard'),
-                default => route('dashboard'),
-            };
+            $targetUrl = $this->redirectPathForUser($user);
 
             if ($request->wantsJson()) {
                 return response()->json([
@@ -161,5 +187,47 @@ class AuthController extends Controller
         }
 
         return redirect()->route('login');
+    }
+
+    private function resolveDemoUser(string $role): ?User
+    {
+        $roleConfig = [
+            'student' => [
+                'roles' => ['student', 'siswa'],
+                'preferredUsername' => 'siswa',
+            ],
+            'sppg' => [
+                'roles' => ['sppg', 'guru', 'petugas'],
+                'preferredUsername' => 'pgw.dhio',
+            ],
+            'admin' => [
+                'roles' => ['admin'],
+                'preferredUsername' => 'admin',
+            ],
+        ];
+
+        $config = $roleConfig[$role] ?? null;
+        if (! $config) {
+            return null;
+        }
+
+        $baseQuery = User::query()
+            ->where('status', 'active')
+            ->whereIn('role', $config['roles']);
+
+        return (clone $baseQuery)
+            ->where('username', $config['preferredUsername'])
+            ->first()
+            ?? $baseQuery->orderBy('id')->first();
+    }
+
+    private function redirectPathForUser(User $user): string
+    {
+        return match (strtolower($user->role ?? '')) {
+            'admin' => route('admin.dashboard'),
+            'sppg', 'guru', 'petugas' => route('sppg.dashboard'),
+            'student', 'siswa' => route('student.dashboard'),
+            default => route('dashboard'),
+        };
     }
 }
