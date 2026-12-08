@@ -85,7 +85,7 @@
 
             <section class="sppg-kpi-grid">
                 <article class="sppg-kpi"><div class="sppg-kpi-top"><span>TOTAL MENU AKTIF</span><div class="sppg-ico ico-blue"><span class="material-symbols-outlined">restaurant</span></div></div>
-                    <div class="sppg-kpi-val" id="kpiTotalMenus">{{ $kpis['total_active_menus'] ?? 5 }} <small>Paket Menu</small></div><div class="sppg-kpi-foot text-primary">✓ 100% terjadwal 4 siklus</div></article>
+                    <div class="sppg-kpi-val" id="kpiTotalMenus">{{ $kpis['total_active_menus'] ?? 5 }} <small>/ {{ $kpis['max_active_menus'] ?? 3 }} Menu Siswa</small></div><div class="sppg-kpi-foot text-primary">✓ Maksimal {{ $kpis['max_active_menus'] ?? 3 }} menu aktif untuk siswa</div></article>
                 <article class="sppg-kpi"><div class="sppg-kpi-top"><span>RATA-RATA KALORI</span><div class="sppg-ico ico-blue"><span class="material-symbols-outlined">local_fire_department</span></div></div>
                     <div class="sppg-kpi-val" id="kpiAvgCalories">{{ $kpis['avg_calories'] ?? 615 }} <small>kkal / porsi</small></div><div class="sppg-kpi-foot text-primary">✓ Target Kemenkes: 580 - 650 kkal</div></article>
                 <article class="sppg-kpi"><div class="sppg-kpi-top"><span>MENU ALERGEN KHUSUS</span><div class="sppg-ico ico-orange"><span class="material-symbols-outlined">shield</span></div></div>
@@ -165,6 +165,7 @@
 
     <script>
         window.SPPG_MENUS = @json($menus ?? []);
+        window.SPPG_MAX_ACTIVE_MENUS = {{ $kpis['max_active_menus'] ?? 3 }};
     </script>
     <script src="{{ asset('js/main.js') }}"></script>
     <script src="{{ asset('js/pages/sppg.js') }}"></script>

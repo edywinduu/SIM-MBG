@@ -35,15 +35,16 @@ class MenuController extends BaseStudentController
         $targetDate = $request->filled('date') ? Carbon::parse($request->query('date')) : $defaultDate;
         $targetDateFormatted = $targetDate->translatedFormat('l, d F Y');
 
-        // Pastikan jadwal menu pada database menyesuaikan dengan tanggal yang dipilih pada tab
+        // Pastikan jadwal menu aktif pada database menyesuaikan dengan tanggal yang dipilih pada tab
         $schedule = null;
         if ($sppgId) {
             $schedule = MenuSchedule::where('sppg_id', $sppgId)
                 ->whereDate('date', $targetDate)
+                ->active()
                 ->first();
         }
 
-        // Jika belum ada jadwal untuk tanggal yang dipilih di tab, buatkan otomatis melalui Model MenuSchedule
+        // Jika belum ada jadwal aktif untuk tanggal yang dipilih di tab, buatkan otomatis melalui Model MenuSchedule
         if (! $schedule) {
             $defaultMenuId = Menu::where('is_active', 1)->value('id') ?? 1;
             $schedule = MenuSchedule::create([
@@ -52,6 +53,7 @@ class MenuController extends BaseStudentController
                 'date' => $targetDate->toDateString(),
                 'cycle' => 'Minggu '.$targetDate->weekOfYear,
                 'cutoff_time' => '20:00:00',
+                'is_active' => true,
             ]);
         }
 
@@ -61,27 +63,34 @@ class MenuController extends BaseStudentController
             $cutoffTime = Carbon::parse($schedule->cutoff_time)->format('H:i').' WITA';
         }
 
-        // 3. Ambil daftar menu untuk tanggal terkait
+        // 3. Ambil daftar menu aktif untuk tanggal terkait (maksimal 3 menu)
+        $maxMenus = MenuSchedule::MAX_ACTIVE_MENUS_PER_DAY;
         $scheduledMenuIds = [];
         if ($schedule) {
             $scheduledMenuIds = MenuSchedule::where('sppg_id', $schedule->sppg_id)
                 ->whereDate('date', $schedule->date)
+                ->active()
+                ->orderBy('id')
+                ->limit($maxMenus)
                 ->pluck('menu_id')
                 ->toArray();
         }
 
-        // Ambil menu terjadwal, dan jika kurang dari 3 menu, lengkapi dengan menu aktif lainnya
+        // Ambil menu terjadwal (maksimal 3), dan jika kurang dari 3 menu, lengkapi dengan menu aktif lainnya
         if (! empty($scheduledMenuIds)) {
-            $menus = Menu::whereIn('id', $scheduledMenuIds)->where('is_active', 1)->get();
-            if ($menus->count() < 3) {
+            $menus = Menu::whereIn('id', $scheduledMenuIds)
+                ->where('is_active', 1)
+                ->take($maxMenus)
+                ->get();
+            if ($menus->count() < $maxMenus) {
                 $additionalMenus = Menu::whereNotIn('id', $scheduledMenuIds)
                     ->where('is_active', 1)
-                    ->take(3 - $menus->count())
+                    ->take($maxMenus - $menus->count())
                     ->get();
                 $menus = $menus->merge($additionalMenus);
             }
         } else {
-            $menus = Menu::where('is_active', 1)->take(3)->get();
+            $menus = Menu::where('is_active', 1)->take($maxMenus)->get();
         }
 
         // 4. Ambil menu yang sudah dipilih siswa pada jadwal tanggal yang dipilih

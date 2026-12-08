@@ -2,14 +2,18 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class MenuSchedule extends Model
 {
     use HasFactory;
+
+    public const int MAX_ACTIVE_MENUS_PER_DAY = 3;
 
     protected $table = 'menu_schedules';
 
@@ -21,11 +25,42 @@ class MenuSchedule extends Model
         'date',
         'cycle',
         'cutoff_time',
+        'is_active',
     ];
 
     protected $casts = [
         'date' => 'date',
+        'is_active' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $schedule): void {
+            $isActive = $schedule->is_active ?? true;
+
+            if (! $isActive) {
+                return;
+            }
+
+            $activeCount = static::query()
+                ->where('sppg_id', $schedule->sppg_id)
+                ->whereDate('date', $schedule->date)
+                ->where('is_active', true)
+                ->when($schedule->exists, fn (Builder $query) => $query->where('id', '!=', $schedule->id))
+                ->count();
+
+            if ($activeCount >= self::MAX_ACTIVE_MENUS_PER_DAY) {
+                throw ValidationException::withMessages([
+                    'menu_id' => ['Maksimal hanya '.self::MAX_ACTIVE_MENUS_PER_DAY.' menu aktif yang dapat dijadwalkan pada tanggal yang sama.'],
+                ]);
+            }
+        });
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
 
     public function scopeToday($query)
     {

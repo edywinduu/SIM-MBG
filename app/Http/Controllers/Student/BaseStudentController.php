@@ -48,17 +48,19 @@ abstract class BaseStudentController extends Controller
         if ($sppgId) {
             $schedule = MenuSchedule::where('sppg_id', $sppgId)
                 ->whereDate('date', today())
+                ->active()
                 ->first();
 
             if (! $schedule) {
                 $schedule = MenuSchedule::where('sppg_id', $sppgId)
+                    ->active()
                     ->latest('date')
                     ->first();
             }
         }
 
         if (! $schedule) {
-            $schedule = MenuSchedule::latest('date')->first();
+            $schedule = MenuSchedule::active()->latest('date')->first();
         }
 
         return $schedule;

@@ -10,6 +10,7 @@ use App\Models\MenuSchedule;
 use App\Models\School;
 use App\Models\SchoolFeedback;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -24,9 +25,10 @@ class DashboardController extends BaseSppgController
         $todaySchedule = MenuSchedule::with('menu')
             ->where('sppg_id', $sppgId)
             ->whereDate('date', $today)
+            ->active()
             ->first()
-            ?? MenuSchedule::with('menu')->whereDate('date', $today)->first()
-            ?? MenuSchedule::with('menu')->latest('date')->first();
+            ?? MenuSchedule::with('menu')->whereDate('date', $today)->active()->first()
+            ?? MenuSchedule::with('menu')->active()->latest('date')->first();
 
         $todayMenu = $todaySchedule?->menu ?? Menu::where('is_active', true)->first();
 
@@ -127,7 +129,7 @@ class DashboardController extends BaseSppgController
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, Distribution>
+     * @return Collection<int, Distribution>
      */
     private function getDistributionsList()
     {
@@ -148,7 +150,7 @@ class DashboardController extends BaseSppgController
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Collection<int, Distribution>  $distributions
+     * @param  Collection<int, Distribution>  $distributions
      * @return array<string, int>
      */
     private function buildKpis($distributions): array
@@ -171,7 +173,7 @@ class DashboardController extends BaseSppgController
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Collection<int, Distribution>  $distributions
+     * @param  Collection<int, Distribution>  $distributions
      * @return array<int, array<string, mixed>>
      */
     private function formatDistributions($distributions): array

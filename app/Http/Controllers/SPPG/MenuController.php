@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SPPG;
 
 use App\Models\ActivityLog;
 use App\Models\Menu;
+use App\Models\MenuSchedule;
 use App\Models\StudentAllergy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ class MenuController extends BaseSppgController
 
         $kpis = [
             'total_active_menus' => $activeMenusCount,
+            'max_active_menus' => MenuSchedule::MAX_ACTIVE_MENUS_PER_DAY,
             'total_menus' => $totalMenus,
             'avg_calories' => $avgCalories,
             'special_menus' => $specialCount,
@@ -62,6 +64,8 @@ class MenuController extends BaseSppgController
         ]);
 
         $dbCategory = $this->mapToDbCategory($validated['cat']);
+        $maxActiveMenus = MenuSchedule::MAX_ACTIVE_MENUS_PER_DAY;
+        $canActivate = Menu::where('is_active', true)->count() < $maxActiveMenus;
 
         $menu = Menu::create([
             'name' => trim($validated['name']),
@@ -73,7 +77,7 @@ class MenuController extends BaseSppgController
             'fat' => (int) ($validated['fat'] ?? 15),
             'fiber' => (float) ($validated['fiber'] ?? 7.0),
             'image' => 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
-            'is_active' => true,
+            'is_active' => $canActivate,
         ]);
 
         ActivityLog::create([
@@ -85,10 +89,13 @@ class MenuController extends BaseSppgController
         ]);
 
         $index = max(0, Menu::count() - 1);
+        $message = $canActivate
+            ? 'Menu baru berhasil ditambahkan ke database.'
+            : "Menu baru ditambahkan sebagai nonaktif karena batas maksimal {$maxActiveMenus} menu aktif untuk siswa sudah tercapai.";
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Menu baru berhasil ditambahkan ke database.',
+            'message' => $message,
             'menu' => $this->formatMenu($menu->fresh(['allergens', 'schedules']), $index),
         ]);
     }
@@ -151,6 +158,21 @@ class MenuController extends BaseSppgController
         $active = $request->has('active')
             ? (bool) $request->boolean('active')
             : ! $menu->is_active;
+
+        $maxActiveMenus = MenuSchedule::MAX_ACTIVE_MENUS_PER_DAY;
+        if ($active && ! $menu->is_active) {
+            $activeCount = Menu::where('is_active', true)
+                ->where('id', '!=', $menu->id)
+                ->count();
+
+            if ($activeCount >= $maxActiveMenus) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "Maksimal hanya {$maxActiveMenus} menu aktif yang dapat ditampilkan ke siswa. Nonaktifkan salah satu menu terlebih dahulu.",
+                    'active' => false,
+                ], 422);
+            }
+        }
 
         $menu->update(['is_active' => $active]);
 

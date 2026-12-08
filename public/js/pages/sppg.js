@@ -341,6 +341,7 @@ function initMenuPage() {
   const info = $('#menuInfo');
   const modal = $('#menuModal');
   const form = $('#menuForm');
+  const maxActiveMenus = Number(window.SPPG_MAX_ACTIVE_MENUS || 3);
   let filter = 'all';
   let query = '';
   let editingId = null;
@@ -359,7 +360,7 @@ function initMenuPage() {
     const elTotal = $('#kpiTotalMenus');
     const elAvg = $('#kpiAvgCalories');
     const elSpec = $('#kpiSpecialMenus');
-    if (elTotal) elTotal.innerHTML = `${totalActive} <small>Paket Menu</small>`;
+    if (elTotal) elTotal.innerHTML = `${totalActive} <small>/ ${maxActiveMenus} Menu Siswa</small>`;
     if (elAvg) elAvg.innerHTML = `${avgCal} <small>kkal / porsi</small>`;
     if (elSpec) elSpec.innerHTML = `${specialCount} <small>Variasi</small>`;
 
@@ -420,6 +421,14 @@ function initMenuPage() {
 
       $('[data-toggle]', card)?.addEventListener('change', async (e) => {
         const checked = e.target.checked;
+        const currentActiveCount = menus.filter((x) => x.active && x.id !== m.id).length;
+
+        if (checked && currentActiveCount >= maxActiveMenus) {
+          e.target.checked = false;
+          showToast(`Maksimal hanya ${maxActiveMenus} menu aktif yang dapat ditampilkan ke siswa. Nonaktifkan salah satu menu terlebih dahulu.`);
+          return;
+        }
+
         m.active = checked;
         card.classList.toggle('off', !m.active);
         updateCounters();
@@ -439,6 +448,13 @@ function initMenuPage() {
             showToast(json.message || `${m.name} ${m.active ? 'diaktifkan' : 'dinonaktifkan'}`);
             return;
           }
+
+          m.active = !checked;
+          e.target.checked = !checked;
+          card.classList.toggle('off', !m.active);
+          updateCounters();
+          showToast(json.message || 'Gagal mengubah status menu.');
+          return;
         } catch (err) {
           console.error(err);
         }

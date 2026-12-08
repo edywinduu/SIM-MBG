@@ -99,8 +99,9 @@ class SelectionController extends BaseSppgController
         $sppgId = $school->sppg_id ?: $this->getSppgId();
         $schedule = MenuSchedule::where('sppg_id', $sppgId)
             ->whereDate('date', today())
+            ->active()
             ->first()
-            ?? MenuSchedule::where('sppg_id', $sppgId)->latest('date')->first();
+            ?? MenuSchedule::where('sppg_id', $sppgId)->active()->latest('date')->first();
 
         if (! $schedule && $menu) {
             $schedule = MenuSchedule::create([
@@ -109,6 +110,7 @@ class SelectionController extends BaseSppgController
                 'date' => today()->toDateString(),
                 'cycle' => 'Siklus Aktif',
                 'cutoff_time' => '20:00:00',
+                'is_active' => true,
             ]);
         }
 
