@@ -116,11 +116,6 @@
                         <h3 class="sppg-side-title">Menu Paling Disukai Siswa</h3>
                         <ul class="sppg-fav-list" id="favList"></ul>
                     </section>
-                    <section class="sppg-audit">
-                        <h4><span class="material-symbols-outlined">verified_user</span>AUDIT HIGIENITAS DAPUR</h4>
-                        <p>{{ $latestAudit?->result ?? 'Dapur SPPG Pusat telah tersertifikasi Laik Higiene Sanitasi dengan pemeriksaan harian suhu wadah & uji sampel mikrobiologi.' }}</p>
-                        <button type="button" class="btn sppg-audit-btn" data-toast="Membuka sertifikat {{ $latestAudit?->certificate_file ?? 'laboratorium' }}...">Lihat Sertifikat Laboratorium</button>
-                    </section>
                 </aside>
             </div>
         </div>

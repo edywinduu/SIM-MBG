@@ -11,20 +11,34 @@ use App\Models\School;
 use App\Models\SppgStaff;
 use App\Models\Student;
 use App\Models\StudentAllergy;
+use App\Services\DefaultMenuAssignmentService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Throwable;
 
 class SelectionController extends BaseSppgController
 {
-    public function index(): View
+    public function index(Request $request, DefaultMenuAssignmentService $assignmentService): View
     {
-        $dbStudents = Student::with(['school', 'allergies', 'selections.menu'])
+        $targetDate = $this->resolveTargetDate($request->query('date'));
+        $targetDateFormatted = $targetDate->translatedFormat('l, d F Y');
+
+        $assignmentService->assignForSppgAndDate($this->getSppgId(), $targetDate);
+
+        $scheduleIds = MenuSchedule::whereDate('date', $targetDate)->pluck('id')->all();
+
+        $dbStudents = Student::with([
+            'school',
+            'allergies',
+            'selections' => fn ($query) => $query->whereIn('schedule_id', $scheduleIds)->with('menu'),
+        ])
             ->orderBy('id')
             ->get();
 
-        $students = $dbStudents->map(fn (Student $st) => $this->formatStudent($st))->values()->all();
+        $students = $dbStudents->map(fn (Student $st) => $this->formatStudent($st, $targetDate))->values()->all();
 
         $totalStudents = count($students);
         $specialCount = count(array_filter($students, fn (array $s) => in_array($s['type'], ['khusus', 'evaluasi'], true) || $s['note'] !== ''));
@@ -45,7 +59,7 @@ class SelectionController extends BaseSppgController
 
         $schoolsList = School::orderBy('name')->pluck('name')->all();
 
-        return view('sppg.selections', compact('students', 'kpis', 'schoolsList'));
+        return view('sppg.selections', compact('students', 'kpis', 'schoolsList', 'targetDate', 'targetDateFormatted'));
     }
 
     /**
@@ -61,7 +75,10 @@ class SelectionController extends BaseSppgController
             'type' => 'required|string',
             'status' => 'required|string',
             'note' => 'nullable|string|max:255',
+            'date' => 'nullable|date',
         ]);
+
+        $targetDate = $this->resolveTargetDate($validated['date'] ?? null);
 
         $school = School::where('name', trim($validated['sekolah']))->first()
             ?? School::where('name', 'like', '%'.trim($validated['sekolah']).'%')->first()
@@ -98,17 +115,19 @@ class SelectionController extends BaseSppgController
 
         $sppgId = $school->sppg_id ?: $this->getSppgId();
         $schedule = MenuSchedule::where('sppg_id', $sppgId)
-            ->whereDate('date', today())
+            ->whereDate('date', $targetDate)
             ->active()
             ->first()
-            ?? MenuSchedule::where('sppg_id', $sppgId)->active()->latest('date')->first();
+            ?? MenuSchedule::where('sppg_id', $sppgId)
+                ->whereDate('date', $targetDate)
+                ->first();
 
         if (! $schedule && $menu) {
             $schedule = MenuSchedule::create([
                 'menu_id' => $menu->id,
                 'sppg_id' => $sppgId,
-                'date' => today()->toDateString(),
-                'cycle' => 'Siklus Aktif',
+                'date' => $targetDate->toDateString(),
+                'cycle' => 'Minggu '.$targetDate->weekOfYear,
                 'cutoff_time' => '20:00:00',
                 'is_active' => true,
             ]);
@@ -156,12 +175,17 @@ class SelectionController extends BaseSppgController
             StudentAllergy::where('student_id', $student->id)->delete();
         }
 
-        $freshStudent = $student->fresh(['school', 'allergies', 'selections.menu']);
+        $scheduleIds = MenuSchedule::whereDate('date', $targetDate)->pluck('id')->all();
+        $freshStudent = Student::with([
+            'school',
+            'allergies',
+            'selections' => fn ($query) => $query->whereIn('schedule_id', $scheduleIds)->with('menu'),
+        ])->find($student->id);
 
         return response()->json([
             'status' => 'success',
             'message' => "Preferensi menu {$student->name} berhasil disimpan ke database.",
-            'student' => $this->formatStudent($freshStudent),
+            'student' => $this->formatStudent($freshStudent ?? $student, $targetDate),
         ]);
     }
 
@@ -243,10 +267,23 @@ class SelectionController extends BaseSppgController
         return Allergen::first() ?? Allergen::create(['name' => 'Alergen Khusus']);
     }
 
+    private function resolveTargetDate(mixed $date): Carbon
+    {
+        if (is_string($date) && trim($date) !== '') {
+            try {
+                return Carbon::parse($date)->startOfDay();
+            } catch (Throwable) {
+                return today();
+            }
+        }
+
+        return today();
+    }
+
     /**
      * @return array<string, mixed>
      */
-    private function formatStudent(Student $student): array
+    private function formatStudent(Student $student, ?Carbon $targetDate = null): array
     {
         $latestSelection = $student->selections->sortByDesc('id')->first();
         $menu = $latestSelection?->menu;
@@ -273,11 +310,13 @@ class SelectionController extends BaseSppgController
 
         $menuLabel = $menu?->name;
         if (! $menuLabel) {
-            $menuLabel = match ($type) {
-                'khusus' => 'Diet / Alergi Khusus',
-                'evaluasi' => 'Dalam Evaluasi Menu',
-                default => 'Paket Reguler A',
-            };
+            $menuLabel = $targetDate
+                ? 'Belum Memilih ('.$targetDate->translatedFormat('d M').')'
+                : match ($type) {
+                    'khusus' => 'Diet / Alergi Khusus',
+                    'evaluasi' => 'Dalam Evaluasi Menu',
+                    default => 'Paket Reguler A',
+                };
         }
 
         return [

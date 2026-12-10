@@ -109,17 +109,22 @@
             <section class="cutoff-banner">
                 <div class="cutoff-left">
                     <div class="cutoff-icon-box">
-                        <span class="material-symbols-outlined" style="font-size: 28px;">timer</span>
+                        <span class="material-symbols-outlined" style="font-size: 28px;">{{ ($isCutoffPassed ?? false) ? 'lock_clock' : 'timer' }}</span>
                     </div>
                     <div>
-                        <h3>Batas Waktu Pemilihan Menu (Cut-Off)</h3>
-                        <p>Batas akhir konfirmasi pilihan untuk {{ $targetDateFormatted ?? now()->addDay()->translatedFormat('l, d F Y') }} adalah pukul <strong>{{ $cutoffTime ?? '20:00 WITA' }}</strong></p>
+                        @if ($isCutoffPassed ?? false)
+                            <h3>Pemilihan Menu Telah Ditutup (Cut-Off)</h3>
+                            <p>Batas waktu pemilihan untuk {{ $targetDateFormatted ?? now()->addDay()->translatedFormat('l, d F Y') }} berakhir pukul <strong>{{ $cutoffTime ?? '20:00 WITA' }}</strong>. Siswa yang belum memilih otomatis mendapatkan Menu Default SPPG.</p>
+                        @else
+                            <h3>Batas Waktu Pemilihan Menu (Cut-Off)</h3>
+                            <p>Batas akhir konfirmasi pilihan untuk {{ $targetDateFormatted ?? now()->addDay()->translatedFormat('l, d F Y') }} adalah pukul <strong>{{ $cutoffTime ?? '20:00 WITA' }}</strong></p>
+                        @endif
                     </div>
                 </div>
 
                 <div class="countdown-timer-box">
-                    <div class="countdown-label">Sisa Waktu Pemilihan</div>
-                    <div class="countdown-digits" id="countdownDigits">03:44:18</div>
+                    <div class="countdown-label">{{ ($isCutoffPassed ?? false) ? 'Status Pemilihan' : 'Sisa Waktu Pemilihan' }}</div>
+                    <div class="countdown-digits" id="countdownDigits" data-cutoff-passed="{{ ($isCutoffPassed ?? false) ? '1' : '0' }}">{{ ($isCutoffPassed ?? false) ? 'DITUTUP' : '03:44:18' }}</div>
                 </div>
             </section>
 
@@ -197,10 +202,14 @@
                     @php
                         $packageCode = 'Paket ' . chr(65 + $loop->index);
                         $isSelected = ($menu->id == ($selectedMenuId ?? null));
+                        $isDefaultMenu = ($menu->id == ($defaultMenuId ?? null));
+                        $isClosed = (bool) ($isCutoffPassed ?? false);
                     @endphp
                     <div class="menu-package-card {{ $isSelected ? 'selected' : '' }}" data-menu-id="{{ $menu->id }}">
                         @if ($isSelected)
-                            <div class="card-selected-ribbon">✓ Terpilih</div>
+                            <div class="card-selected-ribbon">✓ Terpilih{{ $isDefaultMenu && $isClosed ? ' (Default)' : '' }}</div>
+                        @elseif ($isDefaultMenu)
+                            <div class="card-selected-ribbon" style="background-color: var(--color-accent);">★ Menu Default SPPG</div>
                         @endif
 
                         <div class="package-img-holder">
@@ -230,20 +239,21 @@
                                 </ul>
                             </div>
 
-                            <div class="card-allergy-safe">
-                                <span class="material-symbols-outlined">verified_user</span>
-                                <p>Standar Higienis & Gizi Terverifikasi</p>
-                            </div>
-
                             <button
                                 type="button"
-                                class="btn {{ $isSelected ? 'btn-secondary' : 'btn-primary' }} package-btn-action select-menu-btn"
+                                class="btn {{ $isSelected || $isClosed ? 'btn-secondary' : 'btn-primary' }} package-btn-action select-menu-btn"
                                 data-menu-id="{{ $menu->id }}"
                                 data-schedule-id="{{ $schedule?->id ?? '' }}"
                                 onclick="chooseMenu({{ $menu->id }}, {{ $schedule?->id ?? 'null' }}, '{{ $packageCode }}', this)"
-                                {{ $isSelected ? 'disabled' : '' }}
+                                {{ ($isSelected || $isClosed) ? 'disabled' : '' }}
                             >
-                                {{ $isSelected ? 'Menu Terpilih' : 'Pilih Paket Ini' }}
+                                @if ($isSelected)
+                                    Menu Terpilih
+                                @elseif ($isClosed)
+                                    Pemilihan Ditutup
+                                @else
+                                    Pilih Paket Ini
+                                @endif
                             </button>
                         </div>
                     </div>
@@ -255,32 +265,6 @@
                     </div>
                 @endforelse
             </div>
-
-            
-            <section class="weekly-balance-panel">
-                <h3>Keseimbangan Gizi Pilihanmu Minggu Ini</h3>
-                <p>Estimasi kecukupan gizi berdasarkan paket menu yang telah Anda pilih selama periode aktif.</p>
-
-                <div class="balance-cards-grid">
-                    <div class="balance-card">
-                        <div class="balance-title">Rata-rata Energi Harian</div>
-                        <div class="balance-score">625 / 650 <span style="font-size: 14px; font-weight: 600;">Kkal</span></div>
-                        <div class="balance-status">? Sesuai Angka Kecukupan Gizi (AKG)</div>
-                    </div>
-
-                    <div class="balance-card">
-                        <div class="balance-title">Asupan Protein Harian</div>
-                        <div class="balance-score">29 / 30 <span style="font-size: 14px; font-weight: 600;">Gram</span></div>
-                        <div class="balance-status">? Optimal untuk Pertumbuhan Remaja</div>
-                    </div>
-
-                    <div class="balance-card">
-                        <div class="balance-title">Kesesuaian Profil Alergi</div>
-                        <div class="balance-score">100% <span style="font-size: 14px; font-weight: 600;">Aman</span></div>
-                        <div class="balance-status">? Terverifikasi Dapur SPPG Bebas Alergen</div>
-                    </div>
-                </div>
-            </section>
         </div>
     </main>
 

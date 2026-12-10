@@ -118,6 +118,17 @@ function initCommon() {
   if (dateEl) {
     dateEl.textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
+
+  const dayTabs = $$('.day-tab-btn');
+  dayTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      if (tab.disabled || tab.classList.contains('past')) return;
+      dayTabs.forEach((t) => t.classList.remove('active'));
+      tab.classList.add('active');
+      const dayName = tab.querySelector('.day-name') ? tab.querySelector('.day-name').textContent : 'Hari Terpilih';
+      showToast(`Menampilkan jadwal untuk ${dayName}`);
+    });
+  });
 }
 
 // =========================================================================
@@ -388,6 +399,7 @@ function initMenuPage() {
           <div class="menu-tags">
             <span class="menu-tag">${esc(m.day)}</span>
             <span class="menu-tag cat cat-${m.cat}">${esc(m.catLabel || CAT_LABEL[m.cat])}</span>
+            ${m.isDefault ? '<span class="menu-tag default-badge">★ Menu Default</span>' : ''}
           </div>
         </div>
         <div class="sppg-menu-body">
@@ -401,7 +413,10 @@ function initMenuPage() {
           </div>
           <div class="allergen-row">${(m.tags || []).map(([t, l]) => `<span class="pill ${t === 'ok' ? 'pill-green' : 'pill-orange'}">${t === 'ok' ? '✓' : '⚠'} ${esc(l)}</span>`).join('')}</div>
           <div class="menu-card-foot">
-            <label class="toggle"><input type="checkbox" data-toggle ${m.active ? 'checked' : ''}><span class="toggle-track"></span><span>${m.cat === 'cadangan' ? 'Siaga' : 'Aktif'}</span></label>
+            <div class="menu-card-toggles">
+              <label class="toggle"><input type="checkbox" data-toggle ${m.active ? 'checked' : ''}><span class="toggle-track"></span><span>${m.cat === 'cadangan' ? 'Siaga' : 'Aktif'}</span></label>
+              <label class="toggle toggle-default" title="Otomatis dipilih untuk siswa yang tidak memilih setelah pukul 20:00 WITA"><input type="checkbox" data-default ${m.isDefault ? 'checked' : ''}><span class="toggle-track"></span><span>Default</span></label>
+            </div>
             <div class="row-actions">
               <button type="button" class="btn-mini" data-gizi><span class="material-symbols-outlined">bar_chart</span>Standar Gizi</button>
               <button type="button" class="btn-mini" data-edit><span class="material-symbols-outlined">edit</span>Edit</button>
@@ -429,7 +444,9 @@ function initMenuPage() {
           return;
         }
 
+        const prevDefault = Boolean(m.isDefault);
         m.active = checked;
+        if (!checked) m.isDefault = false;
         card.classList.toggle('off', !m.active);
         updateCounters();
 
@@ -441,15 +458,22 @@ function initMenuPage() {
               'X-CSRF-TOKEN': getCsrfToken(),
               'Accept': 'application/json'
             },
-            body: JSON.stringify({ active: checked })
+            body: JSON.stringify({
+              active: checked,
+              date: window.SPPG_TARGET_DATE || ''
+            })
           });
           const json = await res.json();
           if (res.ok && json.status === 'success') {
+            if (json.day) m.day = json.day;
+            if (typeof json.isDefault === 'boolean') m.isDefault = json.isDefault;
+            render();
             showToast(json.message || `${m.name} ${m.active ? 'diaktifkan' : 'dinonaktifkan'}`);
             return;
           }
 
           m.active = !checked;
+          m.isDefault = prevDefault;
           e.target.checked = !checked;
           card.classList.toggle('off', !m.active);
           updateCounters();
@@ -460,6 +484,47 @@ function initMenuPage() {
         }
 
         showToast(`${m.name} ${m.active ? 'diaktifkan' : 'dinonaktifkan'}`);
+      });
+
+      $('[data-default]', card)?.addEventListener('change', async (e) => {
+        const checked = e.target.checked;
+
+        try {
+          const res = await fetch(`/sppg/menu/${m.id}/default`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-TOKEN': getCsrfToken(),
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              default: checked,
+              date: window.SPPG_TARGET_DATE || ''
+            })
+          });
+          const json = await res.json();
+          if (res.ok && json.status === 'success') {
+            if (json.isDefault) {
+              menus.forEach((x) => { x.isDefault = x.id === m.id; });
+            } else {
+              m.isDefault = false;
+            }
+            if (typeof json.active === 'boolean') m.active = json.active;
+            if (json.day) m.day = json.day;
+            updateCounters();
+            render();
+            showToast(json.message || 'Menu default diperbarui.');
+            return;
+          }
+
+          e.target.checked = !checked;
+          showToast(json.message || 'Gagal menetapkan menu default.');
+          return;
+        } catch (err) {
+          console.error(err);
+          e.target.checked = !checked;
+          showToast('Terjadi kesalahan jaringan saat menetapkan menu default.');
+        }
       });
 
       $('[data-gizi]', card)?.addEventListener('click', () =>
@@ -499,7 +564,8 @@ function initMenuPage() {
       cat: $('#mfCat').value,
       carb: parseInt($('#mfCarb').value, 10) || 0,
       prot: parseInt($('#mfProt').value, 10) || 0,
-      fat: parseInt($('#mfFat').value, 10) || 0
+      fat: parseInt($('#mfFat').value, 10) || 0,
+      date: window.SPPG_TARGET_DATE || ''
     };
 
     const submitBtn = $('button[type="submit"]', form);
@@ -759,7 +825,8 @@ function initPilihanPage() {
       sekolah: $('#sfSchool').value.trim(),
       type: $('#sfType').value,
       status: $('#sfStatus').value,
-      note: $('#sfNote').value.trim()
+      note: $('#sfNote').value.trim(),
+      date: window.SPPG_TARGET_DATE || ''
     };
     if (!data.nama || !data.nisn || !data.kelas || !data.sekolah) {
       showToast('Lengkapi semua kolom wajib');

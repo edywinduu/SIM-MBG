@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Student;
 use App\Models\Distribution;
 use App\Models\MenuSchedule;
 use App\Models\Pickup;
+use App\Services\DefaultMenuAssignmentService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ class DashboardController extends BaseStudentController
     /**
      * Menampilkan halaman dashboard siswa.
      */
-    public function index(): View
+    public function index(DefaultMenuAssignmentService $assignmentService): View
     {
         $user = Auth::user();
         $student = $this->resolveStudent($user);
@@ -49,6 +50,11 @@ class DashboardController extends BaseStudentController
         // 3. Ambil batas waktu pemilihan menu dari Model MenuSchedule
         $tomorrowDate = today()->addDay()->toDateString();
         $sppgId = $distribution?->sppg_id ?? $school?->sppg_id;
+
+        if ($sppgId) {
+            $assignmentService->assignForSppgAndDate($sppgId, today());
+            $assignmentService->assignForSppgAndDate($sppgId, today()->addDay());
+        }
 
         $tomorrowSchedule = null;
         if ($sppgId) {

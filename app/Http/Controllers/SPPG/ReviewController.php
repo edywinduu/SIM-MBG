@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\SPPG;
 
 use App\Models\Distribution;
-use App\Models\KitchenAudit;
 use App\Models\Menu;
 use App\Models\School;
 use App\Models\SchoolFeedback;
@@ -149,13 +148,7 @@ class ReviewController extends BaseSppgController
             ];
         }
 
-        // 5. Audit Higienitas Dapur
-        $latestAudit = KitchenAudit::where('sppg_id', $sppgId)
-            ->latest('audit_date')
-            ->first()
-            ?? KitchenAudit::latest('audit_date')->first();
-
-        return view('sppg.review', compact('kpis', 'feedbacks', 'ratings', 'favorites', 'latestAudit'));
+        return view('sppg.review', compact('kpis', 'feedbacks', 'ratings', 'favorites'));
     }
 
     public function respond(Request $request, int $id): JsonResponse

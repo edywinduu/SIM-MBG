@@ -6,6 +6,7 @@ use App\Models\Menu;
 use App\Models\MenuSchedule;
 use App\Models\MenuSelection;
 use App\Models\SppgUnit;
+use App\Services\DefaultMenuAssignmentService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ class MenuController extends BaseStudentController
     /**
      * Menampilkan daftar pilihan menu untuk siswa.
      */
-    public function index(Request $request): View
+    public function index(Request $request, DefaultMenuAssignmentService $assignmentService): View
     {
         $user = Auth::user();
         $student = $this->resolveStudent($user);
@@ -34,6 +35,10 @@ class MenuController extends BaseStudentController
         $defaultDate = today()->addDay();
         $targetDate = $request->filled('date') ? Carbon::parse($request->query('date')) : $defaultDate;
         $targetDateFormatted = $targetDate->translatedFormat('l, d F Y');
+
+        if ($sppgId) {
+            $assignmentService->assignForSppgAndDate($sppgId, $targetDate);
+        }
 
         // Pastikan jadwal menu aktif pada database menyesuaikan dengan tanggal yang dipilih pada tab
         $schedule = null;
@@ -96,12 +101,30 @@ class MenuController extends BaseStudentController
         // 4. Ambil menu yang sudah dipilih siswa pada jadwal tanggal yang dipilih
         $selectedMenuId = null;
         if ($student && $schedule) {
+            $dateScheduleIds = MenuSchedule::where('sppg_id', $schedule->sppg_id)
+                ->whereDate('date', $schedule->date)
+                ->pluck('id')
+                ->all();
+
             $selection = $student->selections()
-                ->where('schedule_id', $schedule->id)
+                ->whereIn('schedule_id', $dateScheduleIds)
+                ->latest('id')
                 ->first();
 
             $selectedMenuId = $selection?->menu_id;
         }
+
+        $isCutoffPassed = $schedule
+            ? $schedule->isCutoffPassed()
+            : $targetDate->lte(today());
+
+        $defaultMenuId = $schedule
+            ? MenuSchedule::where('sppg_id', $schedule->sppg_id)
+                ->whereDate('date', $schedule->date)
+                ->active()
+                ->where('is_default', true)
+                ->value('menu_id')
+            : null;
 
         // 5. Ambil data profil alergi siswa via relasi Model Student
         $allergies = [];
@@ -115,6 +138,8 @@ class MenuController extends BaseStudentController
             'selectedMenuId',
             'schedule',
             'cutoffTime',
+            'isCutoffPassed',
+            'defaultMenuId',
             'sppgName',
             'targetDate',
             'targetDateFormatted',
@@ -145,18 +170,27 @@ class MenuController extends BaseStudentController
         $menuId = (int) $request->input('menu_id');
         $scheduleId = $request->input('schedule_id');
 
-        // Jika schedule_id tidak disertakan, cari jadwal aktif untuk SPPG/sekolah siswa
-        if (! $scheduleId) {
-            $sppgId = $this->resolveSchool($student, $user)?->sppg_id;
-            $scheduleId = $this->resolveActiveSchedule($sppgId)?->id;
-        }
+        $schedule = $scheduleId
+            ? MenuSchedule::find($scheduleId)
+            : $this->resolveActiveSchedule($this->resolveSchool($student, $user)?->sppg_id);
 
-        if (! $scheduleId) {
+        if (! $schedule) {
             return response()->json([
                 'success' => false,
-                'message' => 'Jadwal distribusi menu untuk hari ini belum tersedia.',
+                'message' => 'Jadwal distribusi menu untuk tanggal ini belum tersedia.',
             ], 422);
         }
+
+        if ($schedule->isCutoffPassed()) {
+            $cutoffFormatted = Carbon::parse($schedule->cutoff_time ?: '20:00:00')->format('H:i').' WITA';
+
+            return response()->json([
+                'success' => false,
+                'message' => "Batas waktu pemilihan menu untuk tanggal ini telah ditutup pada pukul {$cutoffFormatted}.",
+            ], 422);
+        }
+
+        $scheduleId = $schedule->id;
 
         // Pengecekan alergen pada menu terhadap profil alergi siswa via relasi
         $selectedMenu = Menu::with('allergens')->find($menuId);
@@ -177,14 +211,30 @@ class MenuController extends BaseStudentController
         $consumptionStatus = $hasConflict ? 'medical_review' : 'active';
 
         // Simpan atau update pilihan menu menggunakan Model MenuSelection
-        $student->selections()->updateOrCreate(
-            ['schedule_id' => $scheduleId],
-            [
+        $dateScheduleIds = MenuSchedule::where('sppg_id', $schedule->sppg_id)
+            ->whereDate('date', $schedule->date)
+            ->pluck('id')
+            ->all();
+
+        $existingSelection = MenuSelection::where('student_id', $student->id)
+            ->whereIn('schedule_id', $dateScheduleIds)
+            ->first();
+
+        if ($existingSelection) {
+            $existingSelection->update([
+                'schedule_id' => $scheduleId,
                 'menu_id' => $menuId,
                 'consumption_status' => $consumptionStatus,
                 'created_at' => now(),
-            ]
-        );
+            ]);
+        } else {
+            $student->selections()->create([
+                'schedule_id' => $scheduleId,
+                'menu_id' => $menuId,
+                'consumption_status' => $consumptionStatus,
+                'created_at' => now(),
+            ]);
+        }
 
         $menuName = $selectedMenu?->name ?? 'Menu';
 

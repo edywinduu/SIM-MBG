@@ -210,11 +210,6 @@
                                         <div class="nutri-lbl">Serat</div>
                                     </div>
                                 </div>
-
-                                <div class="menu-eco-badge">
-                                    <span class="material-symbols-outlined" style="font-size: 18px;">compost</span>
-                                    <span>Kemasan Ramah Lingkungan & Higienis</span>
-                                </div>
                             </div>
                         </div>
                     </article>

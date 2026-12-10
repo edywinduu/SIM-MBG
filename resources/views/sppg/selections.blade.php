@@ -94,6 +94,13 @@
                     <div class="sppg-kpi-val" id="kpiConnectedSchools">{{ number_format($kpis['connected_schools'] ?? 5, 0, ',', '.') }} <small>Sekolah Mitra</small></div><div class="sppg-kpi-foot">● 100% Dapur Unit Siap</div></article>
             </section>
 
+            @include('sppg.partials.day-tabs-nav', [
+                'routeName' => 'sppg.selections',
+                'targetDate' => $targetDate ?? today(),
+                'heading' => 'Rekap Pilihan Menu Per Tanggal',
+                'subtitle' => 'Pilih tanggal untuk memantau dan menyesuaikan pilihan menu siswa pada jadwal distribusi terkait.',
+            ])
+
             <section class="sppg-panel sppg-filterbar">
                 <div class="sppg-search grow"><span class="material-symbols-outlined">search</span><input type="text" id="studentSearch" placeholder="Cari nama siswa, NISN, atau ID porsi..."></div>
                 <select class="sppg-select" id="fSchool" aria-label="Filter sekolah"><option value="">Semua Sekolah</option></select>
@@ -124,12 +131,6 @@
                     <span class="text-muted" id="studentInfo"></span>
                     <div class="sppg-pagination" id="studentPagination"></div>
                 </div>
-            </section>
-
-            <section class="sppg-info-trio">
-                <article class="sppg-info"><div class="sppg-ico ico-blue"><span class="material-symbols-outlined">local_shipping</span></div><div><h4>Distribusi Porsi Pagi</h4><p>Dapur Unit SPPG Denpasar Pusat telah menyalurkan 4.120 porsi tepat waktu pukul 09.30 WITA.</p></div></article>
-                <article class="sppg-info"><div class="sppg-ico ico-orange"><span class="material-symbols-outlined">verified</span></div><div><h4>Protokol Wadah Bertanda</h4><p>1.252 porsi diet khusus menggunakan segel peach antimikroba dengan label nama dan NISN tertera.</p></div></article>
-                <article class="sppg-info"><div class="sppg-ico ico-green"><span class="material-symbols-outlined">sync_alt</span></div><div><h4>Sinkronisasi Data UKS</h4><p>Data terhubung langsung dengan catatan rekam medis sekolah dan persetujuan wali murid.</p></div></article>
             </section>
         </div>
     </main>
@@ -168,6 +169,8 @@
 
     <script>
         window.SPPG_STUDENTS = @json($students ?? []);
+        window.SPPG_TARGET_DATE = "{{ ($targetDate ?? today())->toDateString() }}";
+        window.SPPG_TARGET_DATE_LABEL = "{{ $targetDateFormatted ?? today()->translatedFormat('l, d F Y') }}";
     </script>
     <script src="{{ asset('js/main.js') }}"></script>
     <script src="{{ asset('js/pages/sppg.js') }}"></script>

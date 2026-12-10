@@ -94,6 +94,13 @@
                     <div class="sppg-kpi-val">98.5% <small>Audit Ahli</small></div><div class="sppg-kpi-foot text-primary">☆ Akreditasi A Dinas Kesehatan</div></article>
             </section>
 
+            @include('sppg.partials.day-tabs-nav', [
+                'routeName' => 'sppg.menu',
+                'targetDate' => $targetDate ?? today(),
+                'heading' => 'Jadwal Penerapan Menu Harian',
+                'subtitle' => 'Pilih tanggal untuk mengaktifkan atau mengatur paket menu yang tampil bagi siswa pada hari tersebut.',
+            ])
+
             <section class="sppg-panel sppg-toolbar">
                 <div class="sppg-tabs" id="menuTabs">
                     <button type="button" class="sppg-tab active" data-filter="all">Semua Menu <span class="count" id="tabCountAll">{{ $counts['all'] ?? 5 }}</span></button>
@@ -166,6 +173,8 @@
     <script>
         window.SPPG_MENUS = @json($menus ?? []);
         window.SPPG_MAX_ACTIVE_MENUS = {{ $kpis['max_active_menus'] ?? 3 }};
+        window.SPPG_TARGET_DATE = "{{ ($targetDate ?? today())->toDateString() }}";
+        window.SPPG_TARGET_DATE_LABEL = "{{ $targetDateFormatted ?? today()->translatedFormat('l, d F Y') }}";
     </script>
     <script src="{{ asset('js/main.js') }}"></script>
     <script src="{{ asset('js/pages/sppg.js') }}"></script>

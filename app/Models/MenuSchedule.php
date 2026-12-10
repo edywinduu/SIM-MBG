@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,11 +27,13 @@ class MenuSchedule extends Model
         'cycle',
         'cutoff_time',
         'is_active',
+        'is_default',
     ];
 
     protected $casts = [
         'date' => 'date',
         'is_active' => 'boolean',
+        'is_default' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -60,6 +63,28 @@ class MenuSchedule extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    public function scopeDefault(Builder $query): Builder
+    {
+        return $query->where('is_default', true);
+    }
+
+    public function cutoffDateTime(): Carbon
+    {
+        $cutoff = trim((string) ($this->cutoff_time ?: '20:00:00'));
+
+        return Carbon::parse($this->date)
+            ->startOfDay()
+            ->subDay()
+            ->setTimeFromTimeString($cutoff);
+    }
+
+    public function isCutoffPassed(?Carbon $now = null): bool
+    {
+        $current = $now ?? now();
+
+        return $current->gte($this->cutoffDateTime());
     }
 
     public function scopeToday($query)

@@ -131,6 +131,12 @@ function initMenuSelectionPage() {
 function initCountdownTimer() {
   const timerDigits = document.querySelector('#countdownDigits');
   if (!timerDigits) return;
+  if (timerDigits.dataset.cutoffPassed === '1') {
+    timerDigits.textContent = 'DITUTUP';
+    const label = document.querySelector('.countdown-label');
+    if (label) label.textContent = 'Status Pemilihan';
+    return;
+  }
 
   function updateTimer() {
     const now = new Date();
