@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="{{ asset('css/global.css') }}">
     <link rel="stylesheet" href="{{ asset('css/components.css') }}">
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pages/sppg.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pages/sppg.css') }}?v={{ filemtime(public_path('css/pages/sppg.css')) }}">
 </head>
 <body id="sppgMenuPage">
     <div class="ambient-decorations" aria-hidden="true">
@@ -118,22 +118,10 @@
             </section>
 
             <section class="sppg-menu-grid" id="menuGrid"></section>
-
-            <section class="sppg-panel sppg-verify">
-                <div class="sppg-ico ico-green lg"><span class="material-symbols-outlined">verified_user</span></div>
-                <div class="sppg-verify-body">
-                    <h3>Verifikasi Ahli Gizi SPPG Terpenuhi</h3>
-                    <p>Semua paket menu di atas telah diaudit memenuhi Angka Kecukupan Gizi (AKG) 2025: kecukupan protein hewani = 22g dan mikronutrien esensial bagi usia 7–15 tahun.</p>
-                </div>
-                <div class="sppg-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" data-toast="Membuka riwayat audit gizi..."><span class="material-symbols-outlined" style="font-size:18px;">history</span><span>Riwayat Audit Gizi</span></button>
-                    <button type="button" class="btn btn-primary btn-sm" data-toast="Menyiapkan lembar kontrol dapur..."><span class="material-symbols-outlined" style="font-size:18px;">print</span><span>Cetak Lembar Kontrol Dapur</span></button>
-                </div>
-            </section>
-
+            
             <section class="sppg-panel sppg-table-foot solo">
                 <span class="text-muted" id="menuInfo"></span>
-                <div class="sppg-pagination"><button class="page-btn active">1</button><button class="page-btn">2</button><button class="page-btn">3</button><button class="page-btn">4</button></div>
+                <div class="sppg-pagination" id="menuPagination"></div>
             </section>
         </div>
     </main>
@@ -177,6 +165,6 @@
         window.SPPG_TARGET_DATE_LABEL = "{{ $targetDateFormatted ?? today()->translatedFormat('l, d F Y') }}";
     </script>
     <script src="{{ asset('js/main.js') }}"></script>
-    <script src="{{ asset('js/pages/sppg.js') }}"></script>
+    <script src="{{ asset('js/pages/sppg.js') }}?v={{ filemtime(public_path('js/pages/sppg.js')) }}"></script>
 </body>
 </html>

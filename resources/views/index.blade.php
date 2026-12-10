@@ -276,7 +276,7 @@
                             <span class="material-symbols-outlined">nutrition</span>
                         </div>
                         <h3>Nutrisi Terstandar Kemenkes</h3>
-                        <p>Kandungan energi harian (600�650 kkal) dengan proporsi makronutrisi seimbang antara protein hewani/nabati, serat sayuran, dan buah segar.</p>
+                        <p>Kandungan energi harian (600 - 650 kkal) dengan proporsi makronutrisi seimbang antara protein hewani/nabati, serat sayuran, dan buah segar.</p>
                     </div>
 
                     <div class="feature-card">

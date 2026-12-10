@@ -70,14 +70,38 @@ class DashboardController extends BaseStudentController
         }
 
         // 4. Ambil menu yang dipilih siswa untuk hari ini melalui relasi Eloquent
+        $todaySelectedMenu = null;
         $selectedMenu = null;
         if ($student) {
-            $selectedMenu = $student->selectedMenus()
+            $todaySelectedMenu = $student->selectedMenus()
                 ->join('menu_schedules', 'menu_selections.schedule_id', '=', 'menu_schedules.id')
                 ->whereDate('menu_schedules.date', today())
                 ->select('menus.*')
-                ->first()
+                ->first();
+
+            $selectedMenu = $todaySelectedMenu
                 ?? $student->selectedMenus()->latest('menu_selections.created_at')->first();
+        }
+
+        // Hitung rentang waktu review: setelah jadwal distribusi selesai (eta_end) hingga 23:59:59 WITA
+        $etaEndTime = ($distribution && $distribution->eta_end)
+            ? Carbon::parse($distribution->eta_end)->format('H:i:s')
+            : '12:30:00';
+        $distributionEndAt = today()->setTimeFromTimeString($etaEndTime);
+        $reviewWindowEndAt = today()->setTime(23, 59, 59);
+        $now = now();
+        $isAfterDistribution = $now->gte($distributionEndAt);
+        $canReviewToday = $todaySelectedMenu !== null
+            && $now->gte($distributionEndAt)
+            && $now->lte($reviewWindowEndAt);
+
+        $todayReview = null;
+        if ($student && $todaySelectedMenu) {
+            $todayReview = $student->reviews()
+                ->where('menu_id', $todaySelectedMenu->id)
+                ->whereDate('created_at', today())
+                ->latest('id')
+                ->first();
         }
 
         // 5. Data statistik siswa untuk kartu analitik
@@ -135,6 +159,10 @@ class DashboardController extends BaseStudentController
             'cutoffTime',
             'student',
             'selectedMenu',
+            'todaySelectedMenu',
+            'isAfterDistribution',
+            'canReviewToday',
+            'todayReview',
             'totalPickups',
             'missedPickups',
             'attendanceRate',

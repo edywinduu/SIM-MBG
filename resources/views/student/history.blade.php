@@ -83,7 +83,7 @@
         <div class="container">
             
             <section class="student-header-banner">
-                <h1 class="student-welcome-h1">Riwayat & Ulasan Menu ??</h1>
+                <h1 class="student-welcome-h1">Riwayat & Ulasan Menu</h1>
                 <p class="text-muted" style="font-size: 14px; margin: 0;">Catatan riwayat pengambilan paket makanan bergizi dan testimoni kepuasan rasa Anda.</p>
             </section>
 

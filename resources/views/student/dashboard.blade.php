@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/global.css') }}">
     <link rel="stylesheet" href="{{ asset('css/components.css') }}">
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pages/siswa.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pages/siswa.css') }}?v={{ filemtime(public_path('css/pages/siswa.css')) }}">
 </head>
 <body id="dashboardPage">
     
@@ -109,7 +109,7 @@
                                 <span class="material-symbols-outlined" style="color: var(--color-primary);">lunch_dining</span>
                                 <span>Distribusi Makan Siang</span>
                             </h2>
-                            <span class="badge badge-primary">Sesuai Jadwal</span>
+                            <span class="badge badge-primary">{{ ($isAfterDistribution ?? false) ? 'Distribusi Selesai' : 'Sesuai Jadwal' }}</span>
                         </div>
 
                         <div class="time-badge-box">
@@ -124,19 +124,23 @@
                             </div>
                         </div>
 
-                        @php
-                            $isPickedUp = ($todayPickup && $todayPickup->status === 'picked_up');
-                            $pickupTimeFormatted = $todayPickup?->pickup_time ? \Illuminate\Support\Carbon::parse($todayPickup->pickup_time)->format('H:i') . ' WITA' : null;
-                        @endphp
-                        <button type="button" class="pickup-status-btn {{ $isPickedUp ? 'claimed' : 'pending' }}" id="pickupStatusBtn" {{ $isPickedUp ? 'disabled' : '' }}>
-                            @if ($isPickedUp)
-                                <span class="material-symbols-outlined">check_circle</span>
-                                <span id="pickupStateText">Makan Siang Sudah Diambil {{ $pickupTimeFormatted ? "($pickupTimeFormatted)" : '' }}</span>
-                            @else
-                                <img src="{{ asset('assets/icons/icon-hourglass.png') }}" alt="Ikon Jam Pasir" class="pickup-btn-icon" aria-hidden="true">
-                                <span id="pickupStateText">Aktif: Belum Diambil</span>
-                            @endif
-                        </button>
+                        @if ($canReviewToday ?? false)
+                            <button
+                                type="button"
+                                class="btn btn-primary dashboard-review-btn"
+                                id="dashboardReviewBtn"
+                                data-menu-id="{{ $todaySelectedMenu->id }}"
+                                data-menu-name="{{ $todaySelectedMenu->name }}"
+                                data-review-id="{{ $todayReview?->id ?? '' }}"
+                                data-rating="{{ $todayReview?->rating ?? 5 }}"
+                                data-comment="{{ $todayReview?->comment ?? '' }}"
+                            >
+                                <span class="material-symbols-outlined">rate_review</span>
+                                <span id="dashboardReviewBtnText">
+                                    {{ $todayReview ? "Ubah Ulasan Makanan (★ {$todayReview->rating}.0)" : 'Tulis Ulasan Makanan' }}
+                                </span>
+                            </button>
+                        @endif
                     </article>
 
                     
@@ -333,7 +337,50 @@
         </div>
     </main>
 
-    
+    <div class="student-modal-backdrop" id="reviewModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="student-modal-card">
+            <div class="student-modal-header">
+                <h3 id="modalTitle">Ulasan Makanan</h3>
+                <button type="button" class="modal-close-btn" id="modalCloseBtn" aria-label="Tutup Modal">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+
+            <div class="student-modal-body">
+                <h4 id="modalMenuTitle" style="font-size: 16px; font-weight: 700; color: #0B1C30; margin-bottom: 8px;">Menu Hari Ini</h4>
+                <p style="font-size: 13px; color: #62748E; margin-bottom: 16px;">Berikan rating bintang dan ulasan rasa untuk penyedia dapur SPPG:</p>
+
+                <div class="star-rating-interactive">
+                    <button type="button" class="star-rate-btn" data-value="1" title="Sangat Kurang">
+                        <span class="material-symbols-outlined">star</span>
+                    </button>
+                    <button type="button" class="star-rate-btn" data-value="2" title="Kurang">
+                        <span class="material-symbols-outlined">star</span>
+                    </button>
+                    <button type="button" class="star-rate-btn" data-value="3" title="Cukup">
+                        <span class="material-symbols-outlined">star</span>
+                    </button>
+                    <button type="button" class="star-rate-btn" data-value="4" title="Enak">
+                        <span class="material-symbols-outlined">star</span>
+                    </button>
+                    <button type="button" class="star-rate-btn active" data-value="5" title="Sangat Enak">
+                        <span class="material-symbols-outlined">star</span>
+                    </button>
+                </div>
+
+                <div class="form-group-medical">
+                    <label for="modalReviewText" style="font-size: 13px; font-weight: 700; color: #0B1C30; display: block; margin-bottom: 6px;">Komentar / Ulasan Anda:</label>
+                    <textarea id="modalReviewText" class="form-textarea" rows="4" placeholder="Tuliskan pendapat Anda tentang rasa, kebersihan, porsi makanan..."></textarea>
+                </div>
+            </div>
+
+            <div class="student-modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" id="cancelReviewBtn">Batal</button>
+                <button type="button" class="btn btn-primary btn-sm" id="submitReviewBtn">Simpan Ulasan</button>
+            </div>
+        </div>
+    </div>
+
     <footer class="main-footer">
         <div class="container">
             <div class="footer-bottom">
@@ -345,6 +392,6 @@
 
     
     <script src="{{ asset('js/main.js') }}"></script>
-    <script src="{{ asset('js/pages/siswa.js') }}"></script>
+    <script src="{{ asset('js/pages/siswa.js') }}?v={{ filemtime(public_path('js/pages/siswa.js')) }}"></script>
 </body>
 </html>

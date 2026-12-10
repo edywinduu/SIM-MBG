@@ -9,6 +9,7 @@ use App\Models\Menu;
 use App\Models\MenuSchedule;
 use App\Models\School;
 use App\Models\SchoolFeedback;
+use App\Models\StudentReview;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -37,10 +38,10 @@ class DashboardController extends BaseSppgController
             ->first()
             ?? Announcement::latest('created_at')->first();
 
-        $distributions = $this->getDistributionsList();
+        $distributions = $this->getDistributionsList($sppgId);
         $schools = $this->formatDistributions($distributions);
         $activities = $this->getFormattedActivities($sppgId);
-        $kpis = $this->buildKpis($distributions);
+        $kpis = $this->buildKpis($distributions, $sppgId);
 
         return view('sppg.dashboard', compact(
             'todaySchedule',
@@ -58,12 +59,12 @@ class DashboardController extends BaseSppgController
     public function sync(): JsonResponse
     {
         $sppgId = $this->getSppgId();
-        $distributions = $this->getDistributionsList();
+        $distributions = $this->getDistributionsList($sppgId);
 
         return response()->json([
             'status' => 'success',
             'message' => 'Data distribusi dan aktivitas berhasil disinkronkan dari database.',
-            'kpis' => $this->buildKpis($distributions),
+            'kpis' => $this->buildKpis($distributions, $sppgId),
             'schools' => $this->formatDistributions($distributions),
             'activities' => $this->getFormattedActivities($sppgId),
         ]);
@@ -131,14 +132,24 @@ class DashboardController extends BaseSppgController
     /**
      * @return Collection<int, Distribution>
      */
-    private function getDistributionsList()
+    private function getDistributionsList(?int $sppgId = null)
     {
-        $distributions = Distribution::with('school')
+        $baseQuery = fn () => Distribution::with('school')
+            ->when($sppgId, fn ($q) => $q->where('sppg_id', $sppgId));
+
+        $distributions = $baseQuery()
             ->whereDate('date', today())
             ->get();
 
+        if ($distributions->isEmpty() && $sppgId) {
+            $distributions = Distribution::with('school')
+                ->whereDate('date', today())
+                ->get();
+        }
+
         if ($distributions->isEmpty()) {
-            $latestDate = Distribution::max('date');
+            $latestDate = Distribution::when($sppgId, fn ($q) => $q->where('sppg_id', $sppgId))->max('date')
+                ?? Distribution::max('date');
             if ($latestDate) {
                 $distributions = Distribution::with('school')
                     ->whereDate('date', $latestDate)
@@ -151,23 +162,61 @@ class DashboardController extends BaseSppgController
 
     /**
      * @param  Collection<int, Distribution>  $distributions
-     * @return array<string, int>
+     * @return array<string, int|string>
      */
-    private function buildKpis($distributions): array
+    private function buildKpis($distributions, int $sppgId = 1): array
     {
         $totalPortions = (int) $distributions->sum('portion_count');
-        $activeSchools = School::where('status', 'active')->count();
-        $verifiedMenus = Menu::where('is_active', true)->count();
-        $pendingEvaluations = SchoolFeedback::where('status', 'needs_evaluation')
+        $deliveredPortions = (int) $distributions->where('status', 'delivered')->sum('portion_count');
+
+        $yesterdayPortions = (int) Distribution::when($sppgId, fn ($q) => $q->where('sppg_id', $sppgId))
+            ->whereDate('date', today()->subDay())
+            ->sum('portion_count');
+        $portionDeltaPct = $yesterdayPortions > 0
+            ? round((($totalPortions - $yesterdayPortions) / $yesterdayPortions) * 100, 1)
+            : 0.0;
+
+        $activeSchools = School::where('sppg_id', $sppgId)->where('status', 'active')->count();
+        $totalSchools = School::where('sppg_id', $sppgId)->count();
+        if ($totalSchools === 0) {
+            $activeSchools = School::where('status', 'active')->count();
+            $totalSchools = School::count();
+        }
+        $schoolCoveragePct = $totalSchools > 0 ? (int) round(($activeSchools / $totalSchools) * 100) : 0;
+
+        $schoolLevels = School::when($totalSchools > 0 && School::where('sppg_id', $sppgId)->exists(), fn ($q) => $q->where('sppg_id', $sppgId))
+            ->where('status', 'active')
+            ->distinct()
+            ->pluck('education_level')
+            ->filter()
+            ->implode(' & ');
+
+        $verifiedMenusToday = MenuSchedule::where('sppg_id', $sppgId)
+            ->whereDate('date', today())
+            ->active()
+            ->count();
+        $verifiedMenus = $verifiedMenusToday > 0
+            ? $verifiedMenusToday
+            : Menu::where('is_active', true)->count();
+
+        $lowStudentReviews = StudentReview::where('rating', '<=', 3)->count();
+        $unrespondedSchoolFeedbacks = SchoolFeedback::where('status', 'needs_evaluation')
             ->where(function ($q) {
                 $q->whereNull('kitchen_response')->orWhere('kitchen_response', '');
             })
             ->count();
+        $pendingEvaluations = $lowStudentReviews + $unrespondedSchoolFeedbacks;
 
         return [
-            'total_portions' => $totalPortions > 0 ? $totalPortions : 2940,
-            'active_schools' => $activeSchools > 0 ? $activeSchools : $distributions->count(),
+            'total_portions' => $totalPortions,
+            'delivered_portions' => $deliveredPortions,
+            'portion_delta_pct' => $portionDeltaPct,
+            'yesterday_portions' => $yesterdayPortions,
+            'active_schools' => $activeSchools,
+            'school_coverage_pct' => $schoolCoveragePct,
+            'school_levels' => $schoolLevels ?: 'Sekolah Mitra',
             'verified_menus' => $verifiedMenus,
+            'total_menus' => Menu::count(),
             'pending_evaluations' => $pendingEvaluations,
         ];
     }

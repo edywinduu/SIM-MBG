@@ -102,6 +102,126 @@ function initDashboardPage() {
       <span>Makan Siang Sudah Diambil${timeLabel}</span>
     `;
   }
+
+  const reviewBtn = document.querySelector('#dashboardReviewBtn');
+  const reviewModal = document.querySelector('#reviewModal');
+  if (reviewBtn && reviewModal && !reviewBtn.dataset.bound) {
+    reviewBtn.dataset.bound = 'true';
+    const modalTitle = document.querySelector('#modalTitle');
+    const modalMenuTitle = document.querySelector('#modalMenuTitle');
+    const modalCloseBtn = document.querySelector('#modalCloseBtn');
+    const cancelReviewBtn = document.querySelector('#cancelReviewBtn');
+    const submitReviewBtn = document.querySelector('#submitReviewBtn');
+    const reviewTextarea = document.querySelector('#modalReviewText');
+    const reviewBtnText = document.querySelector('#dashboardReviewBtnText');
+    const starBtns = reviewModal.querySelectorAll('.star-rate-btn');
+
+    let selectedStars = parseInt(reviewBtn.dataset.rating || '5', 10) || 5;
+
+    function setStars(count) {
+      selectedStars = count;
+      starBtns.forEach((btn, idx) => {
+        const icon = btn.querySelector('.material-symbols-outlined');
+        if (idx < count) {
+          btn.classList.add('active');
+          if (icon) icon.style.color = '#FEA619';
+        } else {
+          btn.classList.remove('active');
+          if (icon) icon.style.color = '#CBD5E1';
+        }
+      });
+    }
+
+    function openDashboardReviewModal() {
+      const reviewId = reviewBtn.dataset.reviewId;
+      const menuName = reviewBtn.dataset.menuName || 'Menu Hari Ini';
+      const rating = parseInt(reviewBtn.dataset.rating || '5', 10) || 5;
+      const comment = reviewBtn.dataset.comment || '';
+
+      if (modalTitle) {
+        modalTitle.textContent = reviewId ? 'Ubah Ulasan Makanan' : 'Tulis Ulasan Makanan';
+      }
+      if (modalMenuTitle) {
+        modalMenuTitle.textContent = menuName;
+      }
+      if (reviewTextarea) {
+        reviewTextarea.value = comment;
+      }
+      setStars(rating);
+      reviewModal.classList.add('show');
+    }
+
+    function closeDashboardReviewModal() {
+      reviewModal.classList.remove('show');
+    }
+
+    reviewBtn.addEventListener('click', openDashboardReviewModal);
+    if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeDashboardReviewModal);
+    if (cancelReviewBtn) cancelReviewBtn.addEventListener('click', closeDashboardReviewModal);
+    reviewModal.addEventListener('click', (e) => {
+      if (e.target === reviewModal) closeDashboardReviewModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && reviewModal.classList.contains('show')) {
+        closeDashboardReviewModal();
+      }
+    });
+
+    starBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = parseInt(btn.dataset.value, 10);
+        if (val >= 1 && val <= 5) setStars(val);
+      });
+    });
+
+    if (submitReviewBtn && !submitReviewBtn.dataset.bound) {
+      submitReviewBtn.dataset.bound = 'true';
+      submitReviewBtn.addEventListener('click', async () => {
+        const comment = reviewTextarea ? reviewTextarea.value.trim() : '';
+        const menuId = reviewBtn.dataset.menuId ? parseInt(reviewBtn.dataset.menuId, 10) : null;
+        const reviewId = reviewBtn.dataset.reviewId ? parseInt(reviewBtn.dataset.reviewId, 10) : null;
+
+        submitReviewBtn.disabled = true;
+
+        try {
+          const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+          const res = await fetch('/student/review/save', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-TOKEN': csrf,
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              review_id: reviewId,
+              menu_id: menuId,
+              rating: selectedStars,
+              comment
+            })
+          });
+
+          const data = await res.json();
+          if (res.ok && data.status === 'success') {
+            if (data.review_id) reviewBtn.dataset.reviewId = String(data.review_id);
+            reviewBtn.dataset.rating = String(selectedStars);
+            reviewBtn.dataset.comment = comment;
+            if (reviewBtnText) {
+              reviewBtnText.textContent = `Ubah Ulasan Makanan (★ ${selectedStars}.0)`;
+            }
+            closeDashboardReviewModal();
+            showStudentToast(data.message || 'Ulasan berhasil disimpan!', 'success');
+          } else {
+            showStudentToast(data.message || 'Gagal menyimpan ulasan.', 'warning');
+          }
+        } catch (err) {
+          console.error(err);
+          showStudentToast('Terjadi kesalahan koneksi saat menyimpan ulasan.', 'warning');
+        } finally {
+          submitReviewBtn.disabled = false;
+        }
+      });
+    }
+  }
 }
 
 // =========================================================================

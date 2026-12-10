@@ -94,10 +94,17 @@
                     <div class="sppg-kpi-val">{{ $kpis['total_reviews'] }} <small>laporan</small></div><div class="sppg-kpi-foot"><span>{{ $kpis['active_schools'] }} Satuan Sekolah</span><span class="pill pill-green">100% Mengisi</span></div></article>
             </section>
 
+            @include('sppg.partials.day-tabs-nav', [
+                'routeName' => 'sppg.review',
+                'targetDate' => $targetDate ?? today(),
+                'heading' => 'Jadwal Evaluasi & Ulasan Harian',
+                'subtitle' => 'Pilih tanggal untuk melihat ulasan siswa terhadap menu pada hari tersebut.',
+            ])
+
             <div class="sppg-review-grid">
                 <section>
                     <div class="sppg-panel-head wrap plain">
-                        <h2>Umpan Balik Satuan Pendidikan <span class="pill pill-gray">Terbaru</span></h2>
+                        <h2>Ulasan Menu dari Siswa <span class="pill pill-gray">{{ $targetDateFormatted ?? today()->translatedFormat('l, d F Y') }}</span></h2>
                         <div class="sppg-chips" id="reviewFilters">
                             <button type="button" class="sppg-chip active" data-filter="all">Semua</button>
                             <button type="button" class="sppg-chip" data-filter="puas">Sangat Puas</button>
@@ -136,6 +143,8 @@
         window.SPPG_FEEDBACKS = @json($feedbacks);
         window.SPPG_RATINGS = @json($ratings);
         window.SPPG_FAVORITES = @json($favorites);
+        window.SPPG_TARGET_DATE = "{{ ($targetDate ?? today())->toDateString() }}";
+        window.SPPG_TARGET_DATE_LABEL = "{{ $targetDateFormatted ?? today()->translatedFormat('l, d F Y') }}";
     </script>
     <script src="{{ asset('js/main.js') }}"></script>
     <script src="{{ asset('js/pages/sppg.js') }}"></script>
