@@ -94,10 +94,17 @@
                     <div class="sppg-kpi-val">{{ $kpis['total_reviews'] }} <small>laporan</small></div><div class="sppg-kpi-foot"><span>{{ $kpis['active_schools'] }} Satuan Sekolah</span><span class="pill pill-green">100% Mengisi</span></div></article>
             </section>
 
+            @include('sppg.partials.day-tabs-nav', [
+                'routeName' => 'sppg.review',
+                'targetDate' => $targetDate ?? today(),
+                'heading' => 'Jadwal Evaluasi & Ulasan Harian',
+                'subtitle' => 'Pilih tanggal untuk melihat ulasan siswa terhadap menu pada hari tersebut.',
+            ])
+
             <div class="sppg-review-grid">
                 <section>
                     <div class="sppg-panel-head wrap plain">
-                        <h2>Umpan Balik Satuan Pendidikan <span class="pill pill-gray">Terbaru</span></h2>
+                        <h2>Ulasan Menu dari Siswa <span class="pill pill-gray">{{ $targetDateFormatted ?? today()->translatedFormat('l, d F Y') }}</span></h2>
                         <div class="sppg-chips" id="reviewFilters">
                             <button type="button" class="sppg-chip active" data-filter="all">Semua</button>
                             <button type="button" class="sppg-chip" data-filter="puas">Sangat Puas</button>
@@ -115,11 +122,6 @@
                     <section class="sppg-panel">
                         <h3 class="sppg-side-title">Menu Paling Disukai Siswa</h3>
                         <ul class="sppg-fav-list" id="favList"></ul>
-                    </section>
-                    <section class="sppg-audit">
-                        <h4><span class="material-symbols-outlined">verified_user</span>AUDIT HIGIENITAS DAPUR</h4>
-                        <p>{{ $latestAudit?->result ?? 'Dapur SPPG Pusat telah tersertifikasi Laik Higiene Sanitasi dengan pemeriksaan harian suhu wadah & uji sampel mikrobiologi.' }}</p>
-                        <button type="button" class="btn sppg-audit-btn" data-toast="Membuka sertifikat {{ $latestAudit?->certificate_file ?? 'laboratorium' }}...">Lihat Sertifikat Laboratorium</button>
                     </section>
                 </aside>
             </div>
@@ -141,6 +143,8 @@
         window.SPPG_FEEDBACKS = @json($feedbacks);
         window.SPPG_RATINGS = @json($ratings);
         window.SPPG_FAVORITES = @json($favorites);
+        window.SPPG_TARGET_DATE = "{{ ($targetDate ?? today())->toDateString() }}";
+        window.SPPG_TARGET_DATE_LABEL = "{{ $targetDateFormatted ?? today()->translatedFormat('l, d F Y') }}";
     </script>
     <script src="{{ asset('js/main.js') }}"></script>
     <script src="{{ asset('js/pages/sppg.js') }}"></script>

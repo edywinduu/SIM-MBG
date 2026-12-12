@@ -23,7 +23,7 @@
         <div class="ambient-ellipse-accent"></div>
     </div>
 
-    
+
     <header class="main-header">
         <div class="container nav-container">
             <a href="{{ route('sppg.dashboard') }}" class="student-navbar-brand sppg-brand" aria-label="SIM-MBG SPPG Dashboard">
@@ -104,23 +104,38 @@
             <section class="sppg-kpi-grid">
                 <article class="sppg-kpi">
                     <div class="sppg-kpi-top"><span>Total Porsi Hari Ini</span><div class="sppg-ico ico-green"><span class="material-symbols-outlined">lunch_dining</span></div></div>
-                    <div class="sppg-kpi-val" id="kpiTotalPortions">{{ number_format($kpis['total_portions'] ?? 2940, 0, ',', '.') }} <small>Porsi</small></div>
-                    <div class="sppg-kpi-foot"><span class="pill pill-green">↗ +5.2%</span><span>vs target kemarin</span></div>
+                    <div class="sppg-kpi-val" id="kpiTotalPortions">{{ number_format($kpis['total_portions'] ?? 0, 0, ',', '.') }} <small>Porsi</small></div>
+                    <div class="sppg-kpi-foot">
+                        @if (($kpis['yesterday_portions'] ?? 0) > 0)
+                            @php $delta = (float) ($kpis['portion_delta_pct'] ?? 0); @endphp
+                            <span class="pill {{ $delta >= 0 ? 'pill-green' : 'pill-orange' }}">{{ $delta >= 0 ? '↗ +' : '↘ ' }}{{ number_format($delta, 1, ',', '.') }}%</span>
+                            <span>vs kemarin</span>
+                        @else
+                            <span class="pill pill-green">{{ number_format($kpis['delivered_portions'] ?? 0, 0, ',', '.') }} Terkirim</span>
+                            <span>distribusi aktif</span>
+                        @endif
+                    </div>
                 </article>
                 <article class="sppg-kpi">
                     <div class="sppg-kpi-top"><span>Sekolah Penerima Aktif</span><div class="sppg-ico ico-blue"><span class="material-symbols-outlined">school</span></div></div>
-                    <div class="sppg-kpi-val" id="kpiActiveSchools">{{ number_format($kpis['active_schools'] ?? 5, 0, ',', '.') }} <small>Lembaga</small></div>
-                    <div class="sppg-kpi-foot"><span class="pill pill-blue">100% Tercakup</span><span>SD & SMP Negeri</span></div>
+                    <div class="sppg-kpi-val" id="kpiActiveSchools">{{ number_format($kpis['active_schools'] ?? 0, 0, ',', '.') }} <small>Lembaga</small></div>
+                    <div class="sppg-kpi-foot"><span class="pill pill-blue">{{ $kpis['school_coverage_pct'] ?? 0 }}% Tercakup</span><span>{{ $kpis['school_levels'] ?? 'Sekolah Mitra' }}</span></div>
                 </article>
                 <article class="sppg-kpi">
-                    <div class="sppg-kpi-top"><span>Menu Terverifikasi</span><div class="sppg-ico ico-green"><span class="material-symbols-outlined">verified</span></div></div>
-                    <div class="sppg-kpi-val" id="kpiVerifiedMenus">{{ number_format($kpis['verified_menus'] ?? 5, 0, ',', '.') }} <small>Siklus Menu</small></div>
-                    <div class="sppg-kpi-foot"><span class="pill pill-green">Standar Halal & Higienis</span></div>
+                    <div class="sppg-kpi-top"><span>Menu Aktif Hari Ini</span><div class="sppg-ico ico-green"><span class="material-symbols-outlined">verified</span></div></div>
+                    <div class="sppg-kpi-val" id="kpiVerifiedMenus">{{ number_format($kpis['verified_menus'] ?? 0, 0, ',', '.') }} <small>Siklus Menu</small></div>
+                    <div class="sppg-kpi-foot"><span class="pill pill-green">Dari {{ number_format($kpis['total_menus'] ?? 0, 0, ',', '.') }} Total Menu</span></div>
                 </article>
                 <article class="sppg-kpi">
                     <div class="sppg-kpi-top"><span>Evaluasi & Catatan</span><div class="sppg-ico ico-orange"><span class="material-symbols-outlined">report</span></div></div>
-                    <div class="sppg-kpi-val val-accent" id="kpiPendingEvals">{{ number_format($kpis['pending_evaluations'] ?? 1, 0, ',', '.') }} <small>Catatan Baru</small></div>
-                    <div class="sppg-kpi-foot"><span class="pill pill-orange">Perlu Tindak Lanjut</span><span>Umpan balik sekolah</span></div>
+                    <div class="sppg-kpi-val {{ ($kpis['pending_evaluations'] ?? 0) > 0 ? 'val-accent' : '' }}" id="kpiPendingEvals">{{ number_format($kpis['pending_evaluations'] ?? 0, 0, ',', '.') }} <small>Catatan</small></div>
+                    <div class="sppg-kpi-foot">
+                        @if (($kpis['pending_evaluations'] ?? 0) > 0)
+                            <span class="pill pill-orange">Perlu Tindak Lanjut</span><span>Ulasan siswa & sekolah</span>
+                        @else
+                            <span class="pill pill-green">Semua Terkendali</span><span>Tidak ada catatan</span>
+                        @endif
+                    </div>
                 </article>
             </section>
 
@@ -198,12 +213,6 @@
                     <span class="text-muted" id="schoolInfo"></span>
                     <div class="sppg-pagination" id="schoolPagination"></div>
                 </div>
-            </section>
-
-            <section class="sppg-help-bar">
-                <span class="material-symbols-outlined">help</span>
-                <span>Membutuhkan penyesuaian porsi khusus alergi atau siswa berkebutuhan nutrisi klinis? Buka modul Manajemen Siswa SPPG.</span>
-                <a href="{{ route('sppg.selections') }}" class="sppg-link sm">Buka Manajemen Siswa <span class="material-symbols-outlined">open_in_new</span></a>
             </section>
         </div>
     </main>

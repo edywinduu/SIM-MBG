@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Menu;
+use App\Models\MenuSchedule;
 use App\Models\SppgUnit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,10 +27,12 @@ class SPPGMenuLimitTest extends TestCase
     public function test_sppg_cannot_activate_more_than_three_menus_via_toggle(): void
     {
         $user = $this->createSppgUser();
-        $menus = $this->createMenus(4, activeCount: 3);
+        $sppg = $this->createSppgUnit();
+        $menus = $this->createMenus(4, activeCount: 3, sppgId: $sppg->id);
 
         $response = $this->actingAs($user)->postJson(route('sppg.menu.toggle', $menus[3]->id), [
             'active' => true,
+            'date' => today()->toDateString(),
         ]);
 
         $response->assertStatus(422)
@@ -38,45 +41,47 @@ class SPPGMenuLimitTest extends TestCase
                 'active' => false,
             ]);
 
-        $this->assertFalse((bool) $menus[3]->fresh()->is_active);
+        $this->assertSame(3, MenuSchedule::where('sppg_id', $sppg->id)->whereDate('date', today())->active()->count());
     }
 
     public function test_sppg_can_swap_active_menu_when_one_is_deactivated(): void
     {
         $user = $this->createSppgUser();
-        $menus = $this->createMenus(4, activeCount: 3);
+        $sppg = $this->createSppgUnit();
+        $menus = $this->createMenus(4, activeCount: 3, sppgId: $sppg->id);
 
         $this->actingAs($user)
-            ->postJson(route('sppg.menu.toggle', $menus[0]->id), ['active' => false])
+            ->postJson(route('sppg.menu.toggle', $menus[0]->id), [
+                'active' => false,
+                'date' => today()->toDateString(),
+            ])
             ->assertStatus(200)
             ->assertJson(['status' => 'success', 'active' => false]);
 
         $this->actingAs($user)
-            ->postJson(route('sppg.menu.toggle', $menus[3]->id), ['active' => true])
+            ->postJson(route('sppg.menu.toggle', $menus[3]->id), [
+                'active' => true,
+                'date' => today()->toDateString(),
+            ])
             ->assertStatus(200)
             ->assertJson(['status' => 'success', 'active' => true]);
 
-        $this->assertSame(3, Menu::where('is_active', true)->count());
+        $this->assertSame(3, MenuSchedule::where('sppg_id', $sppg->id)->whereDate('date', today())->active()->count());
     }
 
     public function test_sppg_store_creates_inactive_menu_when_three_active_menus_already_exist(): void
     {
         $user = $this->createSppgUser();
-        SppgUnit::create([
-            'code' => 'SPPG-TEST-01',
-            'name' => 'SPPG Test 01',
-            'region' => 'Denpasar',
-            'capacity' => 1000,
-            'status' => 'active',
-        ]);
+        $sppg = $this->createSppgUnit();
 
-        $this->createMenus(3, activeCount: 3);
+        $this->createMenus(3, activeCount: 3, sppgId: $sppg->id);
 
         $response = $this->actingAs($user)->postJson(route('sppg.menu.store'), [
             'name' => 'Paket Keempat Cadangan',
             'desc' => 'Nasi, Ayam, Sayur',
             'kcal' => 610,
             'cat' => 'reguler',
+            'date' => today()->toDateString(),
         ]);
 
         $response->assertStatus(200)
@@ -88,7 +93,20 @@ class SPPGMenuLimitTest extends TestCase
                 ],
             ]);
 
-        $this->assertSame(3, Menu::where('is_active', true)->count());
+        $this->assertSame(3, MenuSchedule::where('sppg_id', $sppg->id)->whereDate('date', today())->active()->count());
+    }
+
+    private function createSppgUnit(): SppgUnit
+    {
+        return SppgUnit::firstOrCreate(
+            ['code' => 'SPPG-TEST-01'],
+            [
+                'name' => 'SPPG Test 01',
+                'region' => 'Denpasar',
+                'capacity' => 1000,
+                'status' => 'active',
+            ]
+        );
     }
 
     private function createSppgUser(): User
@@ -107,11 +125,12 @@ class SPPGMenuLimitTest extends TestCase
     /**
      * @return array<int, Menu>
      */
-    private function createMenus(int $total, int $activeCount): array
+    private function createMenus(int $total, int $activeCount, ?int $sppgId = null): array
     {
         $menus = [];
         for ($i = 1; $i <= $total; $i++) {
-            $menus[] = Menu::create([
+            $isActive = $i <= $activeCount;
+            $menu = Menu::create([
                 'name' => "Paket SPPG Uji {$i}",
                 'description' => "Nasi, Lauk {$i}, Sayur",
                 'category' => 'regular',
@@ -120,8 +139,22 @@ class SPPGMenuLimitTest extends TestCase
                 'protein' => 25,
                 'fat' => 15,
                 'fiber' => 6.0,
-                'is_active' => $i <= $activeCount,
+                'image' => 'https://example.test/menu.jpg',
+                'is_active' => $isActive,
             ]);
+
+            if ($sppgId !== null && $isActive) {
+                MenuSchedule::create([
+                    'menu_id' => $menu->id,
+                    'sppg_id' => $sppgId,
+                    'date' => today()->toDateString(),
+                    'cycle' => 'Minggu '.today()->weekOfYear,
+                    'cutoff_time' => '20:00:00',
+                    'is_active' => true,
+                ]);
+            }
+
+            $menus[] = $menu;
         }
 
         return $menus;

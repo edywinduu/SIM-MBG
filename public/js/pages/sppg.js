@@ -118,6 +118,17 @@ function initCommon() {
   if (dateEl) {
     dateEl.textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
+
+  const dayTabs = $$('.day-tab-btn');
+  dayTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      if (tab.disabled || tab.classList.contains('past')) return;
+      dayTabs.forEach((t) => t.classList.remove('active'));
+      tab.classList.add('active');
+      const dayName = tab.querySelector('.day-name') ? tab.querySelector('.day-name').textContent : 'Hari Terpilih';
+      showToast(`Menampilkan jadwal untuk ${dayName}`);
+    });
+  });
 }
 
 // =========================================================================
@@ -339,11 +350,16 @@ function initMenuPage() {
 
   const grid = $('#menuGrid');
   const info = $('#menuInfo');
+  const pagination = $('#menuPagination');
   const modal = $('#menuModal');
   const form = $('#menuForm');
   const maxActiveMenus = Number(window.SPPG_MAX_ACTIVE_MENUS || 3);
+  const PER_PAGE = 6;
+  const MAX_VISIBLE_PAGES = 4;
   let filter = 'all';
   let query = '';
+  let page = 1;
+  let winStart = 1;
   let editingId = null;
   bindModal(modal);
 
@@ -374,6 +390,45 @@ function initMenuPage() {
     if (cCad) cCad.textContent = backupCount;
   }
 
+  function renderMenuPagination(totalPages) {
+    if (!pagination) return;
+    const maxStart = Math.max(1, totalPages - MAX_VISIBLE_PAGES + 1);
+    if (page < winStart) winStart = page;
+    if (page > winStart + MAX_VISIBLE_PAGES - 1) winStart = page - MAX_VISIBLE_PAGES + 1;
+    winStart = Math.max(1, Math.min(winStart, maxStart));
+    const winEnd = Math.min(totalPages, winStart + MAX_VISIBLE_PAGES - 1);
+
+    const nums = [];
+    for (let i = winStart; i <= winEnd; i++) {
+      nums.push(`<button type="button" class="page-btn ${i === page ? 'active' : ''}" data-p="${i}">${i}</button>`);
+    }
+
+    pagination.innerHTML =
+      `<button type="button" class="page-btn" data-p="1" ${page === 1 ? 'disabled' : ''} aria-label="Halaman Pertama" title="Halaman Pertama"><span class="material-symbols-outlined" style="font-size:18px;">first_page</span></button>` +
+      `<button type="button" class="page-btn" data-p="${page - 1}" ${page === 1 ? 'disabled' : ''} aria-label="Sebelumnya" title="Sebelumnya"><span class="material-symbols-outlined" style="font-size:18px;">chevron_left</span></button>` +
+      nums.join('') +
+      `<button type="button" class="page-btn" data-p="${page + 1}" ${page === totalPages ? 'disabled' : ''} aria-label="Berikutnya" title="Berikutnya"><span class="material-symbols-outlined" style="font-size:18px;">chevron_right</span></button>` +
+      `<button type="button" class="page-btn" data-p="${totalPages}" ${page === totalPages ? 'disabled' : ''} aria-label="Halaman Terakhir" title="Halaman Terakhir"><span class="material-symbols-outlined" style="font-size:18px;">last_page</span></button>`;
+
+    $$('button[data-p]:not(:disabled)', pagination).forEach((b) => {
+      b.addEventListener('click', () => {
+        const nextPage = parseInt(b.dataset.p, 10);
+        if (Number.isNaN(nextPage)) return;
+        if (nextPage === 1) {
+          winStart = 1;
+        } else if (nextPage === totalPages) {
+          winStart = maxStart;
+        } else if (nextPage === winEnd && winEnd < totalPages) {
+          winStart = Math.min(maxStart, winStart + 1);
+        } else if (nextPage === winStart && winStart > 1) {
+          winStart = Math.max(1, winStart - 1);
+        }
+        page = nextPage;
+        render();
+      });
+    });
+  }
+
   function render() {
     if (!grid) return;
     const q = query.toLowerCase();
@@ -381,13 +436,19 @@ function initMenuPage() {
       (filter === 'all' || m.cat === filter) &&
       (!q || m.name.toLowerCase().includes(q) || (m.desc || '').toLowerCase().includes(q)));
 
-    grid.innerHTML = rows.length ? rows.map((m) => `
+    const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+    page = Math.max(1, Math.min(page, totalPages));
+    const start = (page - 1) * PER_PAGE;
+    const slice = rows.slice(start, start + PER_PAGE);
+
+    grid.innerHTML = slice.length ? slice.map((m) => `
       <article class="sppg-menu-card ${m.active ? '' : 'off'}" data-id="${m.id}">
         <div class="sppg-menu-img">
           ${m.img ? `<img src="${esc(m.img)}" alt="${esc(m.name)}" loading="lazy">` : '<span class="material-symbols-outlined ph">lunch_dining</span>'}
           <div class="menu-tags">
             <span class="menu-tag">${esc(m.day)}</span>
             <span class="menu-tag cat cat-${m.cat}">${esc(m.catLabel || CAT_LABEL[m.cat])}</span>
+            ${m.isDefault ? '<span class="menu-tag default-badge">★ Menu Default</span>' : ''}
           </div>
         </div>
         <div class="sppg-menu-body">
@@ -401,7 +462,10 @@ function initMenuPage() {
           </div>
           <div class="allergen-row">${(m.tags || []).map(([t, l]) => `<span class="pill ${t === 'ok' ? 'pill-green' : 'pill-orange'}">${t === 'ok' ? '✓' : '⚠'} ${esc(l)}</span>`).join('')}</div>
           <div class="menu-card-foot">
-            <label class="toggle"><input type="checkbox" data-toggle ${m.active ? 'checked' : ''}><span class="toggle-track"></span><span>${m.cat === 'cadangan' ? 'Siaga' : 'Aktif'}</span></label>
+            <div class="menu-card-toggles">
+              <label class="toggle"><input type="checkbox" data-toggle ${m.active ? 'checked' : ''}><span class="toggle-track"></span><span>${m.cat === 'cadangan' ? 'Siaga' : 'Aktif'}</span></label>
+              <label class="toggle toggle-default" title="Otomatis dipilih untuk siswa yang tidak memilih setelah pukul 20:00 WITA"><input type="checkbox" data-default ${m.isDefault ? 'checked' : ''}><span class="toggle-track"></span><span>Default</span></label>
+            </div>
             <div class="row-actions">
               <button type="button" class="btn-mini" data-gizi><span class="material-symbols-outlined">bar_chart</span>Standar Gizi</button>
               <button type="button" class="btn-mini" data-edit><span class="material-symbols-outlined">edit</span>Edit</button>
@@ -410,10 +474,12 @@ function initMenuPage() {
         </div>
       </article>`).join('') : '<p class="sppg-panel sppg-empty">Menu tidak ditemukan.</p>';
 
-    const activeCount = menus.filter((m) => m.active).length;
     if (info) {
-      info.innerHTML = `Menampilkan <b>${rows.length ? 1 : 0}</b> - <b>${rows.length}</b> dari <b>${activeCount}</b> Menu Aktif`;
+      info.innerHTML = rows.length
+        ? `Menampilkan <b>${start + 1}</b> - <b>${start + slice.length}</b> dari <b>${rows.length}</b> Menu`
+        : 'Menampilkan <b>0</b> dari <b>0</b> Menu';
     }
+    renderMenuPagination(totalPages);
 
     $$('.sppg-menu-card', grid).forEach((card) => {
       const m = menus.find((x) => x.id === Number(card.dataset.id));
@@ -429,7 +495,9 @@ function initMenuPage() {
           return;
         }
 
+        const prevDefault = Boolean(m.isDefault);
         m.active = checked;
+        if (!checked) m.isDefault = false;
         card.classList.toggle('off', !m.active);
         updateCounters();
 
@@ -441,15 +509,22 @@ function initMenuPage() {
               'X-CSRF-TOKEN': getCsrfToken(),
               'Accept': 'application/json'
             },
-            body: JSON.stringify({ active: checked })
+            body: JSON.stringify({
+              active: checked,
+              date: window.SPPG_TARGET_DATE || ''
+            })
           });
           const json = await res.json();
           if (res.ok && json.status === 'success') {
+            if (json.day) m.day = json.day;
+            if (typeof json.isDefault === 'boolean') m.isDefault = json.isDefault;
+            render();
             showToast(json.message || `${m.name} ${m.active ? 'diaktifkan' : 'dinonaktifkan'}`);
             return;
           }
 
           m.active = !checked;
+          m.isDefault = prevDefault;
           e.target.checked = !checked;
           card.classList.toggle('off', !m.active);
           updateCounters();
@@ -460,6 +535,47 @@ function initMenuPage() {
         }
 
         showToast(`${m.name} ${m.active ? 'diaktifkan' : 'dinonaktifkan'}`);
+      });
+
+      $('[data-default]', card)?.addEventListener('change', async (e) => {
+        const checked = e.target.checked;
+
+        try {
+          const res = await fetch(`/sppg/menu/${m.id}/default`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-TOKEN': getCsrfToken(),
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+              default: checked,
+              date: window.SPPG_TARGET_DATE || ''
+            })
+          });
+          const json = await res.json();
+          if (res.ok && json.status === 'success') {
+            if (json.isDefault) {
+              menus.forEach((x) => { x.isDefault = x.id === m.id; });
+            } else {
+              m.isDefault = false;
+            }
+            if (typeof json.active === 'boolean') m.active = json.active;
+            if (json.day) m.day = json.day;
+            updateCounters();
+            render();
+            showToast(json.message || 'Menu default diperbarui.');
+            return;
+          }
+
+          e.target.checked = !checked;
+          showToast(json.message || 'Gagal menetapkan menu default.');
+          return;
+        } catch (err) {
+          console.error(err);
+          e.target.checked = !checked;
+          showToast('Terjadi kesalahan jaringan saat menetapkan menu default.');
+        }
       });
 
       $('[data-gizi]', card)?.addEventListener('click', () =>
@@ -499,7 +615,8 @@ function initMenuPage() {
       cat: $('#mfCat').value,
       carb: parseInt($('#mfCarb').value, 10) || 0,
       prot: parseInt($('#mfProt').value, 10) || 0,
-      fat: parseInt($('#mfFat').value, 10) || 0
+      fat: parseInt($('#mfFat').value, 10) || 0,
+      date: window.SPPG_TARGET_DATE || ''
     };
 
     const submitBtn = $('button[type="submit"]', form);
@@ -550,12 +667,14 @@ function initMenuPage() {
   });
 
   $('#addMenuBtn')?.addEventListener('click', () => openForm(null));
-  $('#menuSearch')?.addEventListener('input', (e) => { query = e.target.value.trim(); render(); });
+  $('#menuSearch')?.addEventListener('input', (e) => { query = e.target.value.trim(); page = 1; winStart = 1; render(); });
 
   $$('#menuTabs .sppg-tab').forEach((tab) => tab.addEventListener('click', () => {
     $$('#menuTabs .sppg-tab').forEach((t) => t.classList.remove('active'));
     tab.classList.add('active');
     filter = tab.dataset.filter;
+    page = 1;
+    winStart = 1;
     render();
   }));
 
@@ -759,7 +878,8 @@ function initPilihanPage() {
       sekolah: $('#sfSchool').value.trim(),
       type: $('#sfType').value,
       status: $('#sfStatus').value,
-      note: $('#sfNote').value.trim()
+      note: $('#sfNote').value.trim(),
+      date: window.SPPG_TARGET_DATE || ''
     };
     if (!data.nama || !data.nisn || !data.kelas || !data.sekolah) {
       showToast('Lengkapi semua kolom wajib');
@@ -892,11 +1012,15 @@ function initReviewPage() {
         <div class="fb-quote">${esc(f.text)}</div>
         <div class="fb-foot">
           <div class="fb-tags">${(f.tags || []).map(([l, c]) => `<span class="pill ${c === 'green' ? 'pill-green' : c === 'orange' ? 'pill-orange' : 'pill-gray'}">${esc(l)}</span>`).join('')}</div>
-          ${f.warn
-            ? `<button type="button" class="fb-respond ${f.responded ? 'done' : ''}" data-respond>${f.responded ? '✓ Tanggapan Terkirim' : 'Tanggapi Tim Dapur <span class="material-symbols-outlined" style="font-size:18px;">arrow_forward</span>'}</button>`
-            : '<span class="fb-verified"><span class="material-symbols-outlined">check_circle</span>Terverifikasi SPPG</span>'}
+          ${f.source === 'student'
+            ? (f.warn
+              ? '<span class="pill pill-orange">Perlu Evaluasi Dapur</span>'
+              : '<span class="fb-verified"><span class="material-symbols-outlined">check_circle</span>Ulasan Siswa Terverifikasi</span>')
+            : (f.warn
+              ? `<button type="button" class="fb-respond ${f.responded ? 'done' : ''}" data-respond>${f.responded ? '✓ Tanggapan Terkirim' : 'Tanggapi Tim Dapur <span class="material-symbols-outlined" style="font-size:18px;">arrow_forward</span>'}</button>`
+              : '<span class="fb-verified"><span class="material-symbols-outlined">check_circle</span>Terverifikasi SPPG</span>')}
         </div>
-      </article>`).join('') : '<p class="sppg-panel sppg-empty">Tidak ada umpan balik.</p>';
+      </article>`).join('') : '<p class="sppg-panel sppg-empty">Belum ada ulasan siswa pada tanggal ini.</p>';
 
     $$('[data-respond]', list).forEach((btn) => btn.addEventListener('click', async () => {
       const card = btn.closest('.fb-card');

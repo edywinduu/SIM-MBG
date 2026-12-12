@@ -72,4 +72,21 @@ class StudentDashboardTest extends TestCase
             'status' => 'picked_up',
         ]);
     }
+
+    public function test_student_dashboard_shows_empty_menu_state_when_no_menu_selected(): void
+    {
+        $user = $this->getStudentUser();
+        $student = Student::where('user_id', $user->id)->first();
+
+        DB::table('menu_selections')
+            ->where('student_id', $student->id)
+            ->delete();
+
+        $response = $this->actingAs($user)->get(route('student.dashboard'));
+
+        $response->assertStatus(200);
+        $response->assertSee('Belum Ada Menu Dipilih');
+        $response->assertSee('Anda belum memilih paket menu makan siang. Silakan pilih menu pada halaman Pilih Menu.');
+        $response->assertSee('assets/images/menu-empty.svg');
+    }
 }

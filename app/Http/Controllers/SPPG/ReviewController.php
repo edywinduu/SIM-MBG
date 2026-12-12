@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\SPPG;
 
 use App\Models\Distribution;
-use App\Models\KitchenAudit;
 use App\Models\Menu;
 use App\Models\School;
 use App\Models\SchoolFeedback;
@@ -12,15 +11,19 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Throwable;
 
 class ReviewController extends BaseSppgController
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         $sppgId = $this->getSppgId();
+        $targetDate = $this->resolveTargetDate($request->query('date'));
+        $targetDateFormatted = $targetDate->translatedFormat('l, d F Y');
 
         // 1. Indikator KPI Utama
-        $avgScore = SchoolFeedback::avg('score');
+        $avgStudentScore = StudentReview::avg('rating');
+        $avgScore = $avgStudentScore ?? SchoolFeedback::avg('score');
         $satisfactionScore = $avgScore ? number_format((float) $avgScore, 2, '.', '') : '4.82';
 
         $totalDist = Distribution::where('sppg_id', $sppgId)->count();
@@ -33,9 +36,9 @@ class ReviewController extends BaseSppgController
         $wasteRate = $avgWaste !== null ? (float) $avgWaste : 3.9;
         $consumptionRate = number_format(100 - $wasteRate, 1, '.', '');
 
-        $schoolReviewCount = SchoolFeedback::count();
         $studentReviewCount = StudentReview::count();
-        $totalReviewCount = $schoolReviewCount + $studentReviewCount;
+        $schoolReviewCount = SchoolFeedback::count();
+        $totalReviewCount = $studentReviewCount > 0 ? $studentReviewCount : $schoolReviewCount;
         $activeSchoolsCount = School::where('status', 'active')->count();
 
         $kpis = [
@@ -43,64 +46,57 @@ class ReviewController extends BaseSppgController
             'distribution_rate' => $distributionRate,
             'consumption_rate' => $consumptionRate,
             'waste_rate' => number_format($wasteRate, 1, '.', ''),
-            'total_reviews' => $totalReviewCount > 0 ? $totalReviewCount : 342,
+            'total_reviews' => $totalReviewCount,
             'active_schools' => $activeSchoolsCount > 0 ? $activeSchoolsCount : 18,
         ];
 
-        // 2. Daftar Umpan Balik Satuan Pendidikan
-        $dbFeedbacks = SchoolFeedback::with('school')
+        // 2. Daftar Ulasan Menu dari Siswa sesuai tanggal pada day-tabs-nav
+        $dbReviews = StudentReview::with(['student.school', 'menu'])
+            ->whereDate('created_at', $targetDate)
             ->latest('created_at')
+            ->latest('id')
             ->get();
 
         $feedbacks = [];
-        foreach ($dbFeedbacks as $fb) {
-            $schoolName = $fb->school?->name ?? 'Sekolah';
-            $code = 'SP';
-            if (preg_match('/(?:SMP|SD|SMA)\s+(?:Negeri\s+)?(\d+)\s+([A-Za-z]+)/i', $schoolName, $m)) {
-                $code = strtoupper(substr($m[2], 0, 1)).$m[1];
-            } elseif (preg_match('/([A-Za-z]+)\s+(\d+)/i', $schoolName, $m)) {
-                $code = strtoupper(substr($m[1], 0, 1)).$m[2];
-            } else {
-                $words = explode(' ', $schoolName);
-                $code = strtoupper(substr($words[0] ?? 'S', 0, 1).substr($words[1] ?? 'P', 0, 1));
-            }
+        foreach ($dbReviews as $review) {
+            $studentName = $review->student?->name ?? 'Siswa';
+            $nameParts = preg_split('/\s+/', trim($studentName)) ?: [];
+            $code = strtoupper(substr($nameParts[0] ?? 'S', 0, 1).substr($nameParts[1] ?? '', 0, 1));
+            $schoolName = $review->student?->school?->name ?? 'Sekolah Mitra';
+            $className = $review->student?->class_name;
+            $menuName = $review->menu?->name ?? 'Paket Menu MBG';
 
-            $dateFormatted = 'Hari ini, 11:30 WITA';
-            if (! empty($fb->created_at)) {
-                $cDate = Carbon::parse($fb->created_at);
+            $dateFormatted = $targetDate->translatedFormat('d M Y');
+            if (! empty($review->created_at)) {
+                $cDate = Carbon::parse($review->created_at);
                 $dateFormatted = ($cDate->isToday() ? 'Hari ini, ' : $cDate->translatedFormat('d M, ')).$cDate->format('H:i').' WITA';
             }
 
-            $who = trim(($fb->sender_name ?? 'Petugas Sekolah').' • '.($fb->position ?? 'Koordinator Gizi').' • '.$dateFormatted);
+            $whoParts = array_filter([
+                $schoolName,
+                $className ? "Kelas {$className}" : null,
+                $dateFormatted,
+            ]);
 
-            $tags = [];
-            if (! empty($fb->container_temperature)) {
-                $tags[] = ['Suhu Wadah: '.$fb->container_temperature, 'green'];
-            } else {
-                $tags[] = ['Suhu Wadah: Hangat (58°C)', 'green'];
-            }
+            $isWarn = (int) $review->rating <= 3;
+            $tags = [
+                ['Menu: '.$menuName, 'green'],
+                [$isWarn ? 'Perlu Evaluasi' : 'Sangat Puas', $isWarn ? 'orange' : 'green'],
+            ];
 
-            if ($fb->waste_percentage !== null) {
-                $w = (float) $fb->waste_percentage;
-                $tags[] = ['Sisa Porsi: '.($w < 1 ? '< 1%' : $w.'%'), $w > 5 ? 'orange' : 'green'];
-            }
-
-            $isWarn = ($fb->status === 'needs_evaluation');
-            if ($isWarn) {
-                $tags[] = ['Koreksi Logistik', 'gray'];
-            }
-
+            $commentText = trim((string) ($review->comment ?? ''));
             $feedbacks[] = [
-                'id' => $fb->id,
-                'code' => $code,
-                'school' => $schoolName,
-                'who' => $who,
-                'score' => (float) $fb->score,
-                'text' => '"'.trim($fb->content, '"').'"',
+                'id' => $review->id,
+                'code' => $code ?: 'SW',
+                'school' => $studentName,
+                'who' => implode(' • ', $whoParts),
+                'score' => (float) $review->rating,
+                'text' => '"'.($commentText !== '' ? trim($commentText, '"') : 'Tidak ada komentar tertulis.').'"',
                 'tags' => $tags,
                 'kind' => $isWarn ? 'evaluasi' : 'puas',
                 'warn' => $isWarn,
-                'responded' => ! empty($fb->kitchen_response),
+                'responded' => false,
+                'source' => 'student',
             ];
         }
 
@@ -149,13 +145,20 @@ class ReviewController extends BaseSppgController
             ];
         }
 
-        // 5. Audit Higienitas Dapur
-        $latestAudit = KitchenAudit::where('sppg_id', $sppgId)
-            ->latest('audit_date')
-            ->first()
-            ?? KitchenAudit::latest('audit_date')->first();
+        return view('sppg.review', compact('kpis', 'feedbacks', 'ratings', 'favorites', 'targetDate', 'targetDateFormatted'));
+    }
 
-        return view('sppg.review', compact('kpis', 'feedbacks', 'ratings', 'favorites', 'latestAudit'));
+    private function resolveTargetDate(mixed $date): Carbon
+    {
+        if (is_string($date) && trim($date) !== '') {
+            try {
+                return Carbon::parse($date)->startOfDay();
+            } catch (Throwable) {
+                return today();
+            }
+        }
+
+        return today();
     }
 
     public function respond(Request $request, int $id): JsonResponse

@@ -5,24 +5,44 @@ namespace App\Http\Controllers\SPPG;
 use App\Models\ActivityLog;
 use App\Models\Menu;
 use App\Models\MenuSchedule;
+use App\Models\SppgUnit;
 use App\Models\StudentAllergy;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Throwable;
 
 class MenuController extends BaseSppgController
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $dbMenus = Menu::with(['allergens', 'schedules'])
+        $targetDate = $this->resolveTargetDate($request->query('date'));
+        $targetDateFormatted = $targetDate->translatedFormat('l, d F Y');
+        $sppgId = $this->getSppgId();
+
+        $dbMenus = Menu::with(['allergens'])
             ->orderBy('id')
             ->get();
 
-        $menus = $dbMenus->values()->map(fn (Menu $menu, int $index) => $this->formatMenu($menu, $index))->all();
+        $schedulesForDate = MenuSchedule::where('sppg_id', $sppgId)
+            ->whereDate('date', $targetDate)
+            ->get()
+            ->keyBy('menu_id');
+
+        $menus = $dbMenus->values()->map(function (Menu $menu, int $index) use ($schedulesForDate, $targetDate): array {
+            $schedule = $schedulesForDate->get($menu->id);
+            $isActiveOnDate = $schedule ? (bool) $schedule->is_active : false;
+            $isDefaultOnDate = $schedule ? (bool) ($schedule->is_active && $schedule->is_default) : false;
+
+            return $this->formatMenu($menu, $index, $isActiveOnDate, $targetDate, $isDefaultOnDate);
+        })->all();
+
+        $activeMenus = $dbMenus->filter(fn (Menu $m) => (bool) ($schedulesForDate->get($m->id)?->is_active ?? false));
 
         $totalMenus = $dbMenus->count();
-        $activeMenusCount = $dbMenus->where('is_active', true)->count();
-        $avgCalories = (int) round((float) ($dbMenus->where('is_active', true)->avg('calories') ?: 615));
+        $activeMenusCount = $activeMenus->count();
+        $avgCalories = (int) round((float) ($activeMenus->avg('calories') ?: ($dbMenus->where('is_active', true)->avg('calories') ?: 615)));
         $specialCount = $dbMenus->where('category', 'special')->count();
         $regularCount = $dbMenus->where('category', 'regular')->count();
         $backupCount = $dbMenus->where('category', 'backup')->count();
@@ -44,7 +64,7 @@ class MenuController extends BaseSppgController
             'cadangan' => $backupCount,
         ];
 
-        return view('sppg.menu', compact('menus', 'kpis', 'counts'));
+        return view('sppg.menu', compact('menus', 'kpis', 'counts', 'targetDate', 'targetDateFormatted'));
     }
 
     /**
@@ -61,11 +81,18 @@ class MenuController extends BaseSppgController
             'prot' => 'nullable|integer|min:0',
             'fat' => 'nullable|integer|min:0',
             'fiber' => 'nullable|numeric|min:0',
+            'date' => 'nullable|date',
         ]);
 
+        $targetDate = $this->resolveTargetDate($validated['date'] ?? null);
+        $sppgId = $this->getSppgId();
         $dbCategory = $this->mapToDbCategory($validated['cat']);
         $maxActiveMenus = MenuSchedule::MAX_ACTIVE_MENUS_PER_DAY;
-        $canActivate = Menu::where('is_active', true)->count() < $maxActiveMenus;
+        $activeOnDateCount = MenuSchedule::where('sppg_id', $sppgId)
+            ->whereDate('date', $targetDate)
+            ->active()
+            ->count();
+        $canActivate = $activeOnDateCount < $maxActiveMenus;
 
         $menu = Menu::create([
             'name' => trim($validated['name']),
@@ -80,23 +107,36 @@ class MenuController extends BaseSppgController
             'is_active' => $canActivate,
         ]);
 
-        ActivityLog::create([
-            'sppg_id' => $this->getSppgId(),
-            'title' => "Menu baru ditambahkan • {$menu->name}",
-            'description' => "{$menu->calories} kkal | Protein {$menu->protein}g | Karbo {$menu->carbs}g",
-            'status' => 'Delivered',
-            'created_at' => now(),
-        ]);
+        $hasSppgUnit = SppgUnit::whereKey($sppgId)->exists();
+        if ($hasSppgUnit) {
+            MenuSchedule::create([
+                'menu_id' => $menu->id,
+                'sppg_id' => $sppgId,
+                'date' => $targetDate->toDateString(),
+                'cycle' => 'Minggu '.$targetDate->weekOfYear,
+                'cutoff_time' => '20:00:00',
+                'is_active' => $canActivate,
+            ]);
+
+            ActivityLog::create([
+                'sppg_id' => $sppgId,
+                'title' => "Menu baru ditambahkan • {$menu->name}",
+                'description' => "{$menu->calories} kkal | Protein {$menu->protein}g | Karbo {$menu->carbs}g",
+                'status' => 'Delivered',
+                'created_at' => now(),
+            ]);
+        }
 
         $index = max(0, Menu::count() - 1);
+        $dateLabel = $targetDate->translatedFormat('d M Y');
         $message = $canActivate
-            ? 'Menu baru berhasil ditambahkan ke database.'
-            : "Menu baru ditambahkan sebagai nonaktif karena batas maksimal {$maxActiveMenus} menu aktif untuk siswa sudah tercapai.";
+            ? "Menu baru berhasil ditambahkan dan diterapkan untuk {$dateLabel}."
+            : "Menu baru ditambahkan sebagai nonaktif pada {$dateLabel} karena batas maksimal {$maxActiveMenus} menu aktif sudah tercapai.";
 
         return response()->json([
             'status' => 'success',
             'message' => $message,
-            'menu' => $this->formatMenu($menu->fresh(['allergens', 'schedules']), $index),
+            'menu' => $this->formatMenu($menu->fresh(['allergens']), $index, $canActivate, $targetDate),
         ]);
     }
 
@@ -122,7 +162,11 @@ class MenuController extends BaseSppgController
             'prot' => 'nullable|integer|min:0',
             'fat' => 'nullable|integer|min:0',
             'fiber' => 'nullable|numeric|min:0',
+            'date' => 'nullable|date',
         ]);
+
+        $targetDate = $this->resolveTargetDate($validated['date'] ?? null);
+        $sppgId = $this->getSppgId();
 
         $menu->update([
             'name' => trim($validated['name']),
@@ -135,15 +179,22 @@ class MenuController extends BaseSppgController
             'fiber' => (float) ($validated['fiber'] ?? $menu->fiber),
         ]);
 
+        $schedule = MenuSchedule::where('sppg_id', $sppgId)
+            ->whereDate('date', $targetDate)
+            ->where('menu_id', $menu->id)
+            ->first();
+        $isActiveOnDate = $schedule ? (bool) $schedule->is_active : false;
+        $isDefaultOnDate = $schedule ? (bool) ($schedule->is_active && $schedule->is_default) : false;
+
         return response()->json([
             'status' => 'success',
             'message' => "Menu {$menu->name} berhasil diperbarui.",
-            'menu' => $this->formatMenu($menu->fresh(['allergens', 'schedules']), max(0, $menu->id - 1)),
+            'menu' => $this->formatMenu($menu->fresh(['allergens']), max(0, $menu->id - 1), $isActiveOnDate, $targetDate, $isDefaultOnDate),
         ]);
     }
 
     /**
-     * Mengubah status aktif/nonaktif paket menu di database.
+     * Mengubah status aktif/nonaktif paket menu pada tanggal jadwal tertentu.
      */
     public function toggle(Request $request, int $id): JsonResponse
     {
@@ -155,32 +206,194 @@ class MenuController extends BaseSppgController
             ], 404);
         }
 
+        $targetDate = $this->resolveTargetDate($request->input('date'));
+        $sppgId = $this->getSppgId();
+
+        $existingSchedule = MenuSchedule::where('sppg_id', $sppgId)
+            ->whereDate('date', $targetDate)
+            ->where('menu_id', $menu->id)
+            ->first();
+
+        $currentActive = $existingSchedule ? (bool) $existingSchedule->is_active : false;
         $active = $request->has('active')
             ? (bool) $request->boolean('active')
-            : ! $menu->is_active;
+            : ! $currentActive;
 
         $maxActiveMenus = MenuSchedule::MAX_ACTIVE_MENUS_PER_DAY;
-        if ($active && ! $menu->is_active) {
-            $activeCount = Menu::where('is_active', true)
-                ->where('id', '!=', $menu->id)
+        if ($active && ! $currentActive) {
+            $activeCount = MenuSchedule::where('sppg_id', $sppgId)
+                ->whereDate('date', $targetDate)
+                ->where('is_active', true)
+                ->where('menu_id', '!=', $menu->id)
                 ->count();
 
             if ($activeCount >= $maxActiveMenus) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => "Maksimal hanya {$maxActiveMenus} menu aktif yang dapat ditampilkan ke siswa. Nonaktifkan salah satu menu terlebih dahulu.",
+                    'message' => "Maksimal hanya {$maxActiveMenus} menu aktif yang dapat ditampilkan pada {$targetDate->translatedFormat('d M Y')}. Nonaktifkan salah satu menu terlebih dahulu.",
                     'active' => false,
                 ], 422);
             }
         }
 
-        $menu->update(['is_active' => $active]);
+        if ($active && ! $menu->is_active) {
+            $menu->update(['is_active' => true]);
+        }
+
+        $isDefault = $existingSchedule ? (bool) ($active && $existingSchedule->is_default) : false;
+
+        if (SppgUnit::whereKey($sppgId)->exists()) {
+            $scheduleData = [
+                'cycle' => 'Minggu '.$targetDate->weekOfYear,
+                'cutoff_time' => '20:00:00',
+                'is_active' => $active,
+                'is_default' => $isDefault,
+            ];
+
+            if ($existingSchedule) {
+                $existingSchedule->update($scheduleData);
+            } else {
+                MenuSchedule::create(array_merge([
+                    'sppg_id' => $sppgId,
+                    'date' => $targetDate->toDateString(),
+                    'menu_id' => $menu->id,
+                ], $scheduleData));
+            }
+        } else {
+            $menu->update(['is_active' => $active]);
+        }
+
+        $dateLabel = $targetDate->translatedFormat('d M Y');
 
         return response()->json([
             'status' => 'success',
-            'message' => "{$menu->name} ".($active ? 'diaktifkan' : 'dinonaktifkan').'.',
-            'active' => (bool) $menu->is_active,
+            'message' => "{$menu->name} ".($active ? "diaktifkan untuk {$dateLabel}" : "dinonaktifkan pada {$dateLabel}").'.',
+            'active' => $active,
+            'isDefault' => $isDefault,
+            'day' => $this->resolveDayLabel($menu, $active, $targetDate),
         ]);
+    }
+
+    /**
+     * Menetapkan atau membatalkan menu default harian SPPG untuk siswa yang tidak memilih setelah cut-off.
+     */
+    public function setDefault(Request $request, int $id): JsonResponse
+    {
+        $menu = Menu::find($id);
+        if (! $menu) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data menu tidak ditemukan.',
+            ], 404);
+        }
+
+        $targetDate = $this->resolveTargetDate($request->input('date'));
+        $sppgId = $this->getSppgId();
+
+        if (! SppgUnit::whereKey($sppgId)->exists()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unit SPPG belum tersedia.',
+            ], 422);
+        }
+
+        $existingSchedule = MenuSchedule::where('sppg_id', $sppgId)
+            ->whereDate('date', $targetDate)
+            ->where('menu_id', $menu->id)
+            ->first();
+
+        $currentDefault = $existingSchedule ? (bool) ($existingSchedule->is_active && $existingSchedule->is_default) : false;
+        $makeDefault = $request->has('default')
+            ? (bool) $request->boolean('default')
+            : ! $currentDefault;
+
+        if ($makeDefault) {
+            $isActiveOnDate = $existingSchedule ? (bool) $existingSchedule->is_active : false;
+            $maxActiveMenus = MenuSchedule::MAX_ACTIVE_MENUS_PER_DAY;
+
+            if (! $isActiveOnDate) {
+                $activeCount = MenuSchedule::where('sppg_id', $sppgId)
+                    ->whereDate('date', $targetDate)
+                    ->where('is_active', true)
+                    ->where('menu_id', '!=', $menu->id)
+                    ->count();
+
+                if ($activeCount >= $maxActiveMenus) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => "Maksimal hanya {$maxActiveMenus} menu aktif pada {$targetDate->translatedFormat('d M Y')}. Nonaktifkan salah satu menu terlebih dahulu sebelum menjadikannya Menu Default.",
+                        'isDefault' => false,
+                    ], 422);
+                }
+            }
+
+            if (! $menu->is_active) {
+                $menu->update(['is_active' => true]);
+            }
+
+            MenuSchedule::where('sppg_id', $sppgId)
+                ->whereDate('date', $targetDate)
+                ->where('menu_id', '!=', $menu->id)
+                ->update(['is_default' => false]);
+
+            $scheduleData = [
+                'cycle' => 'Minggu '.$targetDate->weekOfYear,
+                'cutoff_time' => '20:00:00',
+                'is_active' => true,
+                'is_default' => true,
+            ];
+
+            if ($existingSchedule) {
+                $existingSchedule->update($scheduleData);
+            } else {
+                MenuSchedule::create(array_merge([
+                    'sppg_id' => $sppgId,
+                    'date' => $targetDate->toDateString(),
+                    'menu_id' => $menu->id,
+                ], $scheduleData));
+            }
+        } elseif ($existingSchedule) {
+            $existingSchedule->update(['is_default' => false]);
+        }
+
+        $isActiveResult = $makeDefault ? true : (bool) ($existingSchedule?->is_active ?? false);
+        $dateLabel = $targetDate->translatedFormat('d M Y');
+
+        return response()->json([
+            'status' => 'success',
+            'message' => $makeDefault
+                ? "{$menu->name} ditetapkan sebagai Menu Default untuk {$dateLabel}."
+                : "Status Menu Default pada {$menu->name} dinonaktifkan.",
+            'isDefault' => $makeDefault,
+            'active' => $isActiveResult,
+            'day' => $this->resolveDayLabel($menu, $isActiveResult, $targetDate),
+        ]);
+    }
+
+    private function resolveTargetDate(mixed $date): Carbon
+    {
+        if (is_string($date) && trim($date) !== '') {
+            try {
+                return Carbon::parse($date)->startOfDay();
+            } catch (Throwable) {
+                return today();
+            }
+        }
+
+        return today();
+    }
+
+    private function resolveDayLabel(Menu $menu, bool $isActiveOnDate, Carbon $targetDate): string
+    {
+        if ($menu->category === 'backup') {
+            return $isActiveOnDate
+                ? $targetDate->translatedFormat('l, d M Y').' (Siaga)'
+                : 'Cadangan Operasional';
+        }
+
+        return $isActiveOnDate
+            ? $targetDate->translatedFormat('l, d M Y')
+            : 'Belum Dijadwalkan';
     }
 
     private function mapToDbCategory(string $uiCat): string
@@ -195,7 +408,7 @@ class MenuController extends BaseSppgController
     /**
      * @return array<string, mixed>
      */
-    private function formatMenu(Menu $menu, int $index): array
+    private function formatMenu(Menu $menu, int $index, ?bool $isActiveOnDate = null, ?Carbon $targetDate = null, bool $isDefaultOnDate = false): array
     {
         $uiCat = match ($menu->category) {
             'special' => 'khusus',
@@ -209,16 +422,10 @@ class MenuController extends BaseSppgController
             default => 'Reguler SD/SMP',
         };
 
-        $days = [
-            'Senin • Minggu ke-1',
-            'Selasa • Minggu ke-1',
-            'Rabu • Minggu ke-1',
-            'Kamis • Minggu ke-1',
-            'Jumat • Minggu ke-1',
-        ];
-        $dayLabel = $uiCat === 'cadangan'
-            ? 'Cadangan Operasional'
-            : ($days[$index % count($days)] ?? 'Siklus Mingguan');
+        $active = $isActiveOnDate ?? (bool) $menu->is_active;
+        $dayLabel = $targetDate
+            ? $this->resolveDayLabel($menu, $active, $targetDate)
+            : ($uiCat === 'cadangan' ? 'Cadangan Operasional' : 'Siklus Mingguan');
 
         $tags = [];
         $containsNames = [];
@@ -251,7 +458,8 @@ class MenuController extends BaseSppgController
             'prot' => (int) $menu->protein,
             'fat' => (int) $menu->fat,
             'tags' => $tags,
-            'active' => (bool) $menu->is_active,
+            'active' => $active,
+            'isDefault' => $active && $isDefaultOnDate,
             'img' => $imgUrl,
             'code' => 'Paket '.$letter,
             'calories' => $menu->calories.' kkal',

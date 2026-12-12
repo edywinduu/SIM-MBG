@@ -109,17 +109,22 @@
             <section class="cutoff-banner">
                 <div class="cutoff-left">
                     <div class="cutoff-icon-box">
-                        <span class="material-symbols-outlined" style="font-size: 28px;">timer</span>
+                        <span class="material-symbols-outlined" style="font-size: 28px;">{{ ($isCutoffPassed ?? false) ? 'lock_clock' : 'timer' }}</span>
                     </div>
                     <div>
-                        <h3>Batas Waktu Pemilihan Menu (Cut-Off)</h3>
-                        <p>Batas akhir konfirmasi pilihan untuk {{ $targetDateFormatted ?? now()->addDay()->translatedFormat('l, d F Y') }} adalah pukul <strong>{{ $cutoffTime ?? '20:00 WITA' }}</strong></p>
+                        @if ($isCutoffPassed ?? false)
+                            <h3>Pemilihan Menu Telah Ditutup (Cut-Off)</h3>
+                            <p>Batas waktu pemilihan untuk {{ $targetDateFormatted ?? now()->addDay()->translatedFormat('l, d F Y') }} berakhir pukul <strong>{{ $cutoffTime ?? '20:00 WITA' }}</strong>. Siswa yang belum memilih otomatis mendapatkan Menu Default SPPG.</p>
+                        @else
+                            <h3>Batas Waktu Pemilihan Menu (Cut-Off)</h3>
+                            <p>Batas akhir konfirmasi pilihan untuk {{ $targetDateFormatted ?? now()->addDay()->translatedFormat('l, d F Y') }} adalah pukul <strong>{{ $cutoffTime ?? '20:00 WITA' }}</strong></p>
+                        @endif
                     </div>
                 </div>
 
                 <div class="countdown-timer-box">
-                    <div class="countdown-label">Sisa Waktu Pemilihan</div>
-                    <div class="countdown-digits" id="countdownDigits">03:44:18</div>
+                    <div class="countdown-label">{{ ($isCutoffPassed ?? false) ? 'Status Pemilihan' : 'Sisa Waktu Pemilihan' }}</div>
+                    <div class="countdown-digits" id="countdownDigits" data-cutoff-passed="{{ ($isCutoffPassed ?? false) ? '1' : '0' }}">{{ ($isCutoffPassed ?? false) ? 'DITUTUP' : '03:44:18' }}</div>
                 </div>
             </section>
 
@@ -192,15 +197,24 @@
             </div>
 
             
-            <div class="menu-cards-grid" id="menuCardsGrid">
+            @php
+                $menuCount = count($menus ?? []);
+                $menuGridModifier = $menuCount > 0 && $menuCount < 3 ? 'menu-cards-grid--count-' . $menuCount : '';
+            @endphp
+            <div class="menu-cards-grid {{ $menuGridModifier }}" id="menuCardsGrid">
                 @forelse ($menus ?? [] as $menu)
                     @php
                         $packageCode = 'Paket ' . chr(65 + $loop->index);
                         $isSelected = ($menu->id == ($selectedMenuId ?? null));
+                        $isDefaultMenu = ($menu->id == ($defaultMenuId ?? null));
+                        $isClosed = (bool) ($isCutoffPassed ?? false);
+                        $cardScheduleId = $menuScheduleIds[$menu->id] ?? ($schedule?->id ?? null);
                     @endphp
-                    <div class="menu-package-card {{ $isSelected ? 'selected' : '' }}" data-menu-id="{{ $menu->id }}">
+                    <div class="menu-package-card {{ $isSelected ? 'selected' : '' }}" data-menu-id="{{ $menu->id }}" data-is-default="{{ $isDefaultMenu ? '1' : '0' }}">
                         @if ($isSelected)
-                            <div class="card-selected-ribbon">✓ Terpilih</div>
+                            <div class="card-selected-ribbon">✓ Terpilih{{ $isDefaultMenu && $isClosed ? ' (Default)' : '' }}</div>
+                        @elseif ($isDefaultMenu)
+                            <div class="card-selected-ribbon" style="background-color: var(--color-accent);">★ Menu Default SPPG</div>
                         @endif
 
                         <div class="package-img-holder">
@@ -230,21 +244,36 @@
                                 </ul>
                             </div>
 
-                            <div class="card-allergy-safe">
-                                <span class="material-symbols-outlined">verified_user</span>
-                                <p>Standar Higienis & Gizi Terverifikasi</p>
-                            </div>
+                            <div class="package-card-actions">
+                                <button
+                                    type="button"
+                                    class="btn {{ $isSelected || $isClosed ? 'btn-secondary' : 'btn-primary' }} package-btn-action select-menu-btn"
+                                    data-menu-id="{{ $menu->id }}"
+                                    data-schedule-id="{{ $cardScheduleId ?? '' }}"
+                                    onclick="chooseMenu({{ $menu->id }}, {{ $cardScheduleId ?? 'null' }}, '{{ $packageCode }}', this)"
+                                    {{ ($isSelected || $isClosed) ? 'disabled' : '' }}
+                                >
+                                    @if ($isSelected)
+                                        Menu Terpilih
+                                    @elseif ($isClosed)
+                                        Pemilihan Ditutup
+                                    @else
+                                        Pilih Paket Ini
+                                    @endif
+                                </button>
 
-                            <button
-                                type="button"
-                                class="btn {{ $isSelected ? 'btn-secondary' : 'btn-primary' }} package-btn-action select-menu-btn"
-                                data-menu-id="{{ $menu->id }}"
-                                data-schedule-id="{{ $schedule?->id ?? '' }}"
-                                onclick="chooseMenu({{ $menu->id }}, {{ $schedule?->id ?? 'null' }}, '{{ $packageCode }}', this)"
-                                {{ $isSelected ? 'disabled' : '' }}
-                            >
-                                {{ $isSelected ? 'Menu Terpilih' : 'Pilih Paket Ini' }}
-                            </button>
+                                @if ($isSelected && ! $isClosed)
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline package-btn-cancel cancel-menu-btn"
+                                        data-menu-id="{{ $menu->id }}"
+                                        data-schedule-id="{{ $cardScheduleId ?? '' }}"
+                                        onclick="cancelMenu({{ $cardScheduleId ?? 'null' }}, this)"
+                                    >
+                                        Batal Memilih
+                                    </button>
+                                @endif
+                            </div>
                         </div>
                     </div>
                 @empty
@@ -255,32 +284,6 @@
                     </div>
                 @endforelse
             </div>
-
-            
-            <section class="weekly-balance-panel">
-                <h3>Keseimbangan Gizi Pilihanmu Minggu Ini</h3>
-                <p>Estimasi kecukupan gizi berdasarkan paket menu yang telah Anda pilih selama periode aktif.</p>
-
-                <div class="balance-cards-grid">
-                    <div class="balance-card">
-                        <div class="balance-title">Rata-rata Energi Harian</div>
-                        <div class="balance-score">625 / 650 <span style="font-size: 14px; font-weight: 600;">Kkal</span></div>
-                        <div class="balance-status">? Sesuai Angka Kecukupan Gizi (AKG)</div>
-                    </div>
-
-                    <div class="balance-card">
-                        <div class="balance-title">Asupan Protein Harian</div>
-                        <div class="balance-score">29 / 30 <span style="font-size: 14px; font-weight: 600;">Gram</span></div>
-                        <div class="balance-status">? Optimal untuk Pertumbuhan Remaja</div>
-                    </div>
-
-                    <div class="balance-card">
-                        <div class="balance-title">Kesesuaian Profil Alergi</div>
-                        <div class="balance-score">100% <span style="font-size: 14px; font-weight: 600;">Aman</span></div>
-                        <div class="balance-status">? Terverifikasi Dapur SPPG Bebas Alergen</div>
-                    </div>
-                </div>
-            </section>
         </div>
     </main>
 
@@ -327,19 +330,7 @@
 
                 if (response.ok && data.success) {
                     // Reset status terpilih pada kartu menu lainnya
-                    document.querySelectorAll('.menu-package-card').forEach(card => {
-                        card.classList.remove('selected');
-                        const ribbon = card.querySelector('.card-selected-ribbon');
-                        if (ribbon) {
-                            ribbon.remove();
-                        }
-                        const actionBtn = card.querySelector('.select-menu-btn');
-                        if (actionBtn) {
-                            actionBtn.className = 'btn btn-primary package-btn-action select-menu-btn';
-                            actionBtn.disabled = false;
-                            actionBtn.textContent = 'Pilih Paket Ini';
-                        }
-                    });
+                    resetMenuCardsSelection();
 
                     // Set status terpilih pada kartu yang diklik
                     const currentCard = btnElement.closest('.menu-package-card');
@@ -349,6 +340,20 @@
                         ribbon.className = 'card-selected-ribbon';
                         ribbon.textContent = '✓ Terpilih';
                         currentCard.prepend(ribbon);
+
+                        const actionsWrap = currentCard.querySelector('.package-card-actions');
+                        if (actionsWrap && !actionsWrap.querySelector('.cancel-menu-btn')) {
+                            const cancelBtn = document.createElement('button');
+                            cancelBtn.type = 'button';
+                            cancelBtn.className = 'btn btn-outline package-btn-cancel cancel-menu-btn';
+                            cancelBtn.dataset.menuId = String(menuId);
+                            cancelBtn.dataset.scheduleId = scheduleId ? String(scheduleId) : '';
+                            cancelBtn.textContent = 'Batal Memilih';
+                            cancelBtn.addEventListener('click', function () {
+                                cancelMenu(scheduleId, this);
+                            });
+                            actionsWrap.appendChild(cancelBtn);
+                        }
                     }
 
                     btnElement.className = 'btn btn-secondary package-btn-action select-menu-btn';
@@ -375,6 +380,89 @@
                 btnElement.textContent = originalText;
                 if (typeof showStudentToast === 'function') {
                     showStudentToast('Terjadi kesalahan jaringan saat memilih menu.', 'warning');
+                } else {
+                    alert('Terjadi kesalahan koneksi.');
+                }
+            }
+        }
+
+        function resetMenuCardsSelection() {
+            document.querySelectorAll('.menu-package-card').forEach(card => {
+                card.classList.remove('selected');
+                const ribbon = card.querySelector('.card-selected-ribbon');
+                if (ribbon) {
+                    ribbon.remove();
+                }
+
+                if (card.dataset.isDefault === '1') {
+                    const defaultRibbon = document.createElement('div');
+                    defaultRibbon.className = 'card-selected-ribbon';
+                    defaultRibbon.style.backgroundColor = 'var(--color-accent)';
+                    defaultRibbon.textContent = '★ Menu Default SPPG';
+                    card.prepend(defaultRibbon);
+                }
+
+                const existingCancel = card.querySelector('.cancel-menu-btn');
+                if (existingCancel) {
+                    existingCancel.remove();
+                }
+
+                const actionBtn = card.querySelector('.select-menu-btn');
+                if (actionBtn) {
+                    actionBtn.className = 'btn btn-primary package-btn-action select-menu-btn';
+                    actionBtn.disabled = false;
+                    actionBtn.textContent = 'Pilih Paket Ini';
+                }
+            });
+        }
+
+        async function cancelMenu(scheduleId, btnElement) {
+            if (!btnElement || btnElement.disabled) {
+                return;
+            }
+
+            const originalText = btnElement.textContent;
+            btnElement.disabled = true;
+            btnElement.textContent = 'Membatalkan...';
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+            try {
+                const response = await fetch("{{ route('student.menu.cancel') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({
+                        schedule_id: scheduleId
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    resetMenuCardsSelection();
+                    if (typeof showStudentToast === 'function') {
+                        showStudentToast(data.message || 'Pilihan menu berhasil dibatalkan.', 'info');
+                    }
+                } else {
+                    btnElement.disabled = false;
+                    btnElement.textContent = originalText;
+                    const errorMsg = data.message || 'Gagal membatalkan pilihan menu.';
+                    if (typeof showStudentToast === 'function') {
+                        showStudentToast(errorMsg, 'warning');
+                    } else {
+                        alert(errorMsg);
+                    }
+                }
+            } catch (error) {
+                console.error('Error saat membatalkan menu:', error);
+                btnElement.disabled = false;
+                btnElement.textContent = originalText;
+                if (typeof showStudentToast === 'function') {
+                    showStudentToast('Terjadi kesalahan jaringan saat membatalkan menu.', 'warning');
                 } else {
                     alert('Terjadi kesalahan koneksi.');
                 }
