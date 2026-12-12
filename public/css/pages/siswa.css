@@ -421,6 +421,38 @@
   padding: var(--space-20);
 }
 
+.menu-today-body--empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-32) var(--space-24);
+}
+
+.menu-today-empty-state {
+  text-align: center;
+  max-width: 340px;
+}
+
+.menu-today-empty-icon {
+  font-size: 40px;
+  color: #62748E;
+  margin-bottom: var(--space-8);
+}
+
+.menu-today-empty-title {
+  font-size: 18px;
+  color: #0B1C30;
+  margin-bottom: var(--space-4);
+}
+
+.menu-today-empty-desc {
+  font-size: 14px;
+  color: #62748E;
+  margin: 0;
+  line-height: 1.5;
+}
+
 .menu-today-title {
   font-size: var(--font-size-xl);
   font-weight: 800;
@@ -935,6 +967,16 @@
   margin-bottom: var(--space-32);
 }
 
+.menu-cards-grid--count-1 {
+  grid-template-columns: minmax(0, 440px);
+  justify-content: center;
+}
+
+.menu-cards-grid--count-2 {
+  grid-template-columns: repeat(2, minmax(0, 440px));
+  justify-content: center;
+}
+
 .menu-package-card {
   background: var(--color-white);
   border-radius: var(--radius-xl);
@@ -1141,9 +1183,28 @@
   margin: 0;
 }
 
-.package-btn-action {
+.package-card-actions {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.package-btn-action {
   width: 100%;
+}
+
+.package-btn-cancel {
+  width: 100%;
+  color: var(--color-danger);
+  border-color: #FCA5A5;
+  background-color: #FEF2F2;
+}
+
+.package-btn-cancel:hover {
+  background-color: #FEE2E2;
+  border-color: #F87171;
+  color: var(--color-danger);
 }
 
 .weekly-balance-panel {
@@ -1781,6 +1842,14 @@
   .menu-cards-grid {
     grid-template-columns: 1fr 1fr;
   }
+  .menu-cards-grid--count-1 {
+    grid-template-columns: minmax(0, 440px);
+    justify-content: center;
+  }
+  .menu-cards-grid--count-2 {
+    grid-template-columns: repeat(2, minmax(0, 440px));
+    justify-content: center;
+  }
   .balance-cards-grid {
     grid-template-columns: 1fr;
   }
@@ -1809,7 +1878,9 @@
   .dashboard-kpi-row {
     grid-template-columns: 1fr;
   }
-  .menu-cards-grid {
+  .menu-cards-grid,
+  .menu-cards-grid--count-1,
+  .menu-cards-grid--count-2 {
     grid-template-columns: 1fr;
   }
   .cutoff-banner {

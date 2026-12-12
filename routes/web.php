@@ -118,6 +118,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/pickup/claim', [StudentDashboardController::class, 'claimPickup'])->name('pickup.claim');
         Route::get('/menu', [StudentMenuController::class, 'index'])->name('menu');
         Route::post('/menu/select', [StudentMenuController::class, 'select'])->name('menu.select');
+        Route::post('/menu/cancel', [StudentMenuController::class, 'cancel'])->name('menu.cancel');
         Route::get('/history', [StudentHistoryController::class, 'index'])->name('history');
         Route::post('/review/save', [StudentReviewController::class, 'save'])->name('review.save');
         Route::delete('/review/{id}', [StudentReviewController::class, 'destroy'])->name('review.delete');

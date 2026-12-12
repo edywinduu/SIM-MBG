@@ -23,7 +23,7 @@
         <div class="ambient-ellipse-accent"></div>
     </div>
 
-    
+
     <header class="main-header">
         <div class="container nav-container">
             <a href="{{ route('sppg.dashboard') }}" class="student-navbar-brand sppg-brand" aria-label="SIM-MBG SPPG Dashboard">
@@ -213,12 +213,6 @@
                     <span class="text-muted" id="schoolInfo"></span>
                     <div class="sppg-pagination" id="schoolPagination"></div>
                 </div>
-            </section>
-
-            <section class="sppg-help-bar">
-                <span class="material-symbols-outlined">help</span>
-                <span>Membutuhkan penyesuaian porsi khusus alergi atau siswa berkebutuhan nutrisi klinis? Buka modul Manajemen Siswa SPPG.</span>
-                <a href="{{ route('sppg.selections') }}" class="sppg-link sm">Buka Manajemen Siswa <span class="material-symbols-outlined">open_in_new</span></a>
             </section>
         </div>
     </main>
