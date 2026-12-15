@@ -5,7 +5,7 @@ Dokumen ini adalah hasil audit file Figma sebagai acuan utama (*source of truth*
  
 - File Figma: `AyeVi6PzuIt0uSUzJeoZZ6` (SIM-MBG)
 - Tanggal audit: 9 Oktober 2026
-- Status implementasi: Terintegrasi ke dalam aplikasi Laravel (lihat `README.md` dan `AGENTS.md` untuk pemetaan Blade view & rute).
+- Status implementasi: Terintegrasi ke dalam aplikasi Laravel 13 (lihat Bagian 13 untuk rekonsiliasi token CSS aktual di `public/css/variables.css`, serta `README.md` dan `AGENTS.md` untuk pemetaan Blade view & rute).
 ## 0. Cara membaca dokumen
  
 Setiap fakta diberi label:
@@ -529,3 +529,32 @@ Setiap temuan diklasifikasikan: **Disengaja** (variasi yang masuk akal), **Kesal
 | K12 | Nama komponen generik ("Frame 2", "Frame 5", "Frame 6") dan duplikasi navbar sebagai frame biasa | Ganti nama dan jadikan komponen (nama baru tetap usulan tim) |
  
 ---
+
+## 13. Status Implementasi di Laravel (Rekonsiliasi Keputusan Terbuka)
+
+Bagian ini mendokumentasikan keputusan yang telah diterapkan secara aktual pada kode Laravel (`public/css/`, `resources/views/`, dan `routes/web.php`) untuk menjawab temuan pada Bagian 12, tanpa mengubah data audit Figma di Bagian 1–12.
+
+### 13.1 Token CSS Aktual (`public/css/variables.css`)
+
+Skala token inti, semantik, tipografi, spacing, radius, shadow, dan layout telah distandardisasi di `public/css/variables.css`:
+
+| Kelompok | Token yang Diimplementasikan |
+|---|---|
+| **Warna Inti** | `--color-primary: #297373`, `--color-primary-hover: #1f5c5c`, `--color-primary-active: #174848`, `--color-bg: #FAFAF9`, `--color-text: #39393A`, `--color-secondary: #85FFC7`, `--color-accent: #FF8552`, `--color-accent-hover: #e56f3d` |
+| **Permukaan & Netral** | `--color-white: #FFFFFF`, `--color-surface-soft: #EFF4FF`, `--color-surface-subtle: #F8FAFC`, `--color-border: #E2E8F0`, `--color-border-subtle: #F1F5F9`, `--color-muted: #62748E`, `--color-heading: #0F172B` |
+| **Status Semantik** | `--color-success: #007A55` / `--color-success-bg: #ECFDF5`, `--color-warning: #855300` / `--color-warning-bg: #FFDDB8`, `--color-danger: #93000A` / `--color-danger-bg: #FFDAD6` |
+| **Tipografi** | `--font-family: 'Plus Jakarta Sans', ...`; skala `--font-size-xs` (12px), `sm` (14px), `md` (16px), `lg` (18px), `xl` (20px), `2xl` (24px), `3xl` (28px), `4xl` (36px), `hero` (82px) |
+| **Spacing** | `--space-2` s.d. `--space-64` (`2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64` px) |
+| **Radius** | `--radius-xs: 4px`, `sm: 6px`, `md: 8px`, `lg: 12px`, `xl: 16px`, `pill: 9999px` |
+| **Shadow & Transisi** | `--shadow-card`, `--shadow-card-elevated`, `--shadow-chip`, `--shadow-btn-sec`, `--shadow-glow`, `--shadow-dropdown`; `--transition-fast` (0.15s), `normal` (0.25s), `slow` (0.35s) |
+| **Layout** | `--header-height: 85px`, `--container-max-width: 100%` |
+
+### 13.2 Pemetaan Rekonsiliasi Temuan Bagian 12
+
+| Kode | Status di Implementasi Laravel |
+|---|---|
+| **E1, E5** | Penulisan "Dashboard" dan zona waktu diseragamkan ke **WITA (`Asia/Makassar`)** serta locale `id` di `config/app.php`, `Dockerfile`, dan `AppServiceProvider`. |
+| **K1, K3, K6, K8** | Disatukan ke satu set token CSS di `public/css/variables.css` dengan `#297373` sebagai primer tunggal dan skala tipografi/spacing/radius/shadow yang konsisten, sementara stylesheet per peran tetap modular di `public/css/pages/{landing,login,siswa,sppg,admin}.css`. |
+| **K4** | Tinggi header disatukan melalui `--header-height: 85px` dan komponen navigasi bersama di `public/css/layout.css` & `public/css/components.css`. |
+| **K11** | Diselesaikan dengan **satu halaman login terpadu (`/login`)** untuk seluruh peran (`admin`, `sppg`, `student`) menggunakan `username`, `email`, atau `NISN`, disertai gerbang redirect otomatis `/dashboard` (`DashboardController`) dan halaman **Mode Demo (`/demo`)** untuk akses cepat per peran. |
+| **Blade Views** | Modul publik (`index.blade.php`), autentikasi (`auth/{login,register,demo}.blade.php`), Siswa (`student/{dashboard,menu,history,profile}.blade.php`), SPPG (`sppg/{dashboard,menu,selections,review}.blade.php` + `partials/day-tabs-nav.blade.php`), dan Admin (`admin/{dashboard,students,schools,sppg,users}.blade.php`) seluruhnya merujuk aset via `asset()` dan navigasi via `route()`. |
