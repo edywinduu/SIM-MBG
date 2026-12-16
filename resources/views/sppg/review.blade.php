@@ -77,10 +77,6 @@
                     <h1 class="sppg-title">Review & Evaluasi Kepuasan Menu MBG</h1>
                     <p class="sppg-sub">Umpan balik komprehensif dari sekolah mitra, pengawas UKS, dan audit konsumsi gizi harian.</p>
                 </div>
-                <div class="sppg-actions">
-                    <select class="sppg-select" aria-label="Periode"><option>Oktober 2026</option><option>September 2026</option></select>
-                    <button type="button" class="btn btn-primary btn-sm" data-toast="Menyiapkan laporan audit gizi..."><span class="material-symbols-outlined" style="font-size:18px;">download</span><span>Unduh Laporan Audit Gizi</span></button>
-                </div>
             </section>
 
             <section class="sppg-kpi-grid">

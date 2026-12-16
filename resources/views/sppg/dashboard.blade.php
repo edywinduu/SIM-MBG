@@ -79,27 +79,8 @@
                         <span id="todayDate">–</span> • Satuan Pelayanan Gizi Wilayah Denpasar & Badung
                     </p>
                 </div>
-                <div class="sppg-actions">
-                    <select class="sppg-select" id="periodSelect" aria-label="Pilih periode">
-                        <option>Oktober 2026</option>
-                        <option>September 2026</option>
-                        <option>Agustus 2026</option>
-                    </select>
-                    <button type="button" class="btn btn-secondary btn-sm" id="syncBtn">
-                        <span class="material-symbols-outlined" style="font-size:18px;">sync</span><span>Sinkron</span>
-                    </button>
-                </div>
             </section>
 
-            <section class="sppg-panel sppg-announce">
-                <div class="sppg-ico ico-orange"><span class="material-symbols-outlined">notifications_active</span></div>
-                <div class="sppg-announce-body">
-                    <div><span class="pill pill-orange">PENGUMUMAN SPPG</span> <small class="text-muted">{{ $announcement?->created_at ? $announcement->created_at->format('H:i').' WITA' : '07:30 WITA' }}</small></div>
-                    <h3>{{ $announcement?->title ?? 'Jadwal Distribusi Menu MBG' }}</h3>
-                    <p>{{ $announcement?->content ?? 'Periode Oktober 2026 sedang berjalan aktif sesuai standar AKG Nasional.' }}</p>
-                </div>
-                <a href="#" class="sppg-link" data-toast="Membuka Pedoman Siklus...">Lihat Pedoman Siklus <span class="material-symbols-outlined">chevron_right</span></a>
-            </section>
 
             <section class="sppg-kpi-grid">
                 <article class="sppg-kpi">
