@@ -73,7 +73,7 @@
         <div class="container">
             <section class="sppg-page-head">
                 <div>
-                    <div class="sppg-eyebrow"><span class="pill pill-green">● SPPG Wilayah Denpasar & Badung</span><span>Siklus Periode Oktober 2026</span></div>
+                    <div class="sppg-eyebrow"><span class="pill pill-green">● SPPG Wilayah Denpasar & Badung</span></div>
                     <h1 class="sppg-title">Manajemen Siklus Menu Makan Bergizi Gratis (SPPG)</h1>
                     <p class="sppg-sub">Kelola daftar paket menu bergizi, kalori harian, alergen, dan jadwal distribusi untuk sekolah penerima.</p>
                 </div>
