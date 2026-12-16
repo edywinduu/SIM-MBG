@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
@@ -75,7 +76,7 @@ class AuthController extends Controller
         }
 
         $birthDateMatches = $student->birth_date !== null
-            && $student->birth_date->format('Y-m-d') === $validated['birth_date'];
+            && $student->birth_date->format('Y-m-d') === Carbon::parse($validated['birth_date'])->format('Y-m-d');
 
         if (! $birthDateMatches) {
             throw ValidationException::withMessages([
