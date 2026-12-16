@@ -37,6 +37,11 @@ class School extends Model
         return $this->hasMany(Student::class, 'school_id');
     }
 
+    public function classes(): HasMany
+    {
+        return $this->hasMany(SchoolClass::class, 'school_id');
+    }
+
     public function distributions(): HasMany
     {
         return $this->hasMany(Distribution::class, 'school_id');

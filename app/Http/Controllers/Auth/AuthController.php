@@ -5,10 +5,15 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class AuthController extends Controller
 {
@@ -23,13 +28,179 @@ class AuthController extends Controller
         return view('auth.login', compact('rememberedUser'));
     }
 
-    public function showRegister()
+    public function showRegister(): View|RedirectResponse
     {
         if (Auth::check()) {
             return redirect()->route('dashboard');
         }
 
         return view('auth.register');
+    }
+
+    public function verifyStudentIdentity(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'nisn' => ['required', 'string', 'max:12', 'regex:/^[0-9]+$/'],
+            'birth_date' => ['required', 'date', 'before_or_equal:today'],
+        ], [
+            'nisn.required' => 'Nomor Induk Siswa Nasional (NISN) wajib diisi.',
+            'nisn.max' => 'NISN maksimal 12 digit.',
+            'nisn.regex' => 'NISN hanya boleh berisi angka.',
+            'birth_date.required' => 'Tanggal lahir wajib diisi untuk verifikasi identitas.',
+            'birth_date.date' => 'Format tanggal lahir tidak valid.',
+            'birth_date.before_or_equal' => 'Tanggal lahir tidak boleh melebihi hari ini.',
+        ]);
+
+        $student = Student::query()
+            ->with(['school', 'schoolClass'])
+            ->where('nisn', $validated['nisn'])
+            ->first();
+
+        if (! $student) {
+            throw ValidationException::withMessages([
+                'nisn' => 'NISN atau tanggal lahir tidak cocok dengan data siswa.',
+            ]);
+        }
+
+        if ($student->user_id !== null) {
+            throw ValidationException::withMessages([
+                'nisn' => 'Akun untuk NISN tersebut sudah pernah diklaim. Silakan masuk menggunakan akun Anda.',
+            ]);
+        }
+
+        if ($student->recipient_status !== 'active') {
+            throw ValidationException::withMessages([
+                'nisn' => 'Status kepesertaan siswa tidak aktif. Hubungi admin sekolah Anda.',
+            ]);
+        }
+
+        $birthDateMatches = $student->birth_date !== null
+            && $student->birth_date->format('Y-m-d') === $validated['birth_date'];
+
+        if (! $birthDateMatches) {
+            throw ValidationException::withMessages([
+                'birth_date' => 'NISN atau tanggal lahir tidak cocok dengan data siswa.',
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Identitas terverifikasi atas nama {$student->name}. Silakan lengkapi data akun Anda.",
+            'data' => [
+                'name' => $student->name,
+                'school' => $student->school?->name,
+                'class_name' => $student->class_name,
+            ],
+        ]);
+    }
+
+    public function register(Request $request): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'nisn' => ['required', 'string', 'max:12', 'regex:/^[0-9]+$/'],
+            'birth_date' => ['required', 'date', 'before_or_equal:today'],
+            'username' => ['required', 'string', 'min:3', 'max:50', 'alpha_dash', 'unique:users,username'],
+            'email' => ['required', 'string', 'email', 'max:100', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'nisn.required' => 'Nomor Induk Siswa Nasional (NISN) wajib diisi.',
+            'nisn.max' => 'NISN maksimal 12 digit.',
+            'nisn.regex' => 'NISN hanya boleh berisi angka.',
+            'birth_date.required' => 'Tanggal lahir wajib diisi untuk verifikasi identitas.',
+            'birth_date.date' => 'Format tanggal lahir tidak valid.',
+            'birth_date.before_or_equal' => 'Tanggal lahir tidak boleh melebihi hari ini.',
+            'username.required' => 'Nama pengguna (username) wajib diisi.',
+            'username.min' => 'Nama pengguna minimal 3 karakter.',
+            'username.max' => 'Nama pengguna maksimal 50 karakter.',
+            'username.alpha_dash' => 'Nama pengguna hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
+            'username.unique' => 'Nama pengguna sudah digunakan.',
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
+            'email.unique' => 'Alamat email sudah terdaftar.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+        ]);
+
+        [$user, $student] = DB::transaction(function () use ($validated): array {
+            $student = Student::query()
+                ->with(['school', 'schoolClass'])
+                ->where('nisn', $validated['nisn'])
+                ->whereNull('user_id')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $student) {
+                $alreadyClaimed = Student::query()
+                    ->where('nisn', $validated['nisn'])
+                    ->whereNotNull('user_id')
+                    ->exists();
+
+                throw ValidationException::withMessages([
+                    'nisn' => $alreadyClaimed
+                        ? 'Akun untuk NISN tersebut sudah pernah diklaim. Silakan masuk menggunakan akun Anda.'
+                        : 'NISN atau tanggal lahir tidak cocok dengan data siswa.',
+                ]);
+            }
+
+            if ($student->recipient_status !== 'active') {
+                throw ValidationException::withMessages([
+                    'nisn' => 'Status kepesertaan siswa tidak aktif. Hubungi admin sekolah Anda.',
+                ]);
+            }
+
+            $birthDateMatches = $student->birth_date !== null
+                && $student->birth_date->format('Y-m-d') === $validated['birth_date'];
+
+            if (! $birthDateMatches) {
+                throw ValidationException::withMessages([
+                    'birth_date' => 'NISN atau tanggal lahir tidak cocok dengan data siswa.',
+                ]);
+            }
+
+            $user = User::create([
+                'username' => $validated['username'],
+                'email' => $validated['email'],
+                'password_hash' => Hash::make($validated['password']),
+                'full_name' => $student->name,
+                'role' => 'student',
+                'institution' => $student->school?->name,
+                'status' => 'active',
+            ]);
+
+            $student->user_id = $user->id;
+            $student->save();
+
+            return [$user, $student];
+        });
+
+        Auth::login($user, false);
+        $request->session()->regenerate();
+
+        $targetUrl = $this->redirectPathForUser($user);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Klaim akun berhasil! Selamat datang di SIM-MBG.',
+                'role' => $user->role,
+                'redirect' => $targetUrl,
+                'redirect_url' => $targetUrl,
+                'data' => [
+                    'id' => $user->id,
+                    'student_id' => $student->id,
+                    'username' => $user->username,
+                    'full_name' => $user->full_name,
+                    'email' => $user->email,
+                    'nisn' => $student->nisn,
+                    'school' => $student->school?->name,
+                    'class_name' => $student->class_name,
+                    'role' => $user->role,
+                ],
+            ], 201);
+        }
+
+        return redirect()->intended($targetUrl);
     }
 
     public function showDemo()

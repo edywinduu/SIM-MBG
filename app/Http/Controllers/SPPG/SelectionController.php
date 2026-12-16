@@ -8,6 +8,7 @@ use App\Models\Menu;
 use App\Models\MenuSchedule;
 use App\Models\MenuSelection;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\SppgStaff;
 use App\Models\Student;
 use App\Models\StudentAllergy;
@@ -91,12 +92,17 @@ class SelectionController extends BaseSppgController
             ], 422);
         }
 
+        $schoolClass = SchoolClass::firstOrCreate([
+            'school_id' => $school->id,
+            'name' => trim($validated['kelas']),
+        ]);
+
         $student = Student::updateOrCreate(
             ['nisn' => trim($validated['nisn'])],
             [
                 'name' => trim($validated['nama']),
                 'school_id' => $school->id,
-                'class_name' => trim($validated['kelas']),
+                'class_id' => $schoolClass->id,
                 'recipient_status' => 'active',
             ]
         );

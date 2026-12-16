@@ -31,11 +31,11 @@
     
     <header class="auth-header">
         <div class="container auth-nav-container">
-            <a href="../../index.html" class="student-navbar-brand logo-nav" aria-label="SIM-MBG Beranda">
+            <a href="{{ route('landing') }}" class="student-navbar-brand logo-nav" aria-label="SIM-MBG Beranda">
                 <img src="{{ asset('assets/icons/logo.svg') }}" alt="Logo SIM-MBG" width="52" height="48">
                 <span class="student-brand-title logo-brand-text">SIM-MBG</span>
             </a>
-            <a href="../../index.html" class="auth-back-link">
+            <a href="{{ route('landing') }}" class="auth-back-link">
                 <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
                 <span>Kembali ke Beranda</span>
             </a>
@@ -68,71 +68,48 @@
                 </div>
 
                 
-                <div class="auth-alert" id="registerAlert" role="alert" style="display: none;">
+                <div class="auth-alert{{ $errors->any() ? ' error' : '' }}" id="registerAlert" role="alert" style="display: {{ $errors->any() ? 'flex' : 'none' }};">
                     <span class="material-symbols-outlined auth-alert-icon" id="regAlertIcon">info</span>
-                    <span class="auth-alert-text" id="regAlertText"></span>
+                    <span class="auth-alert-text" id="regAlertText">{{ $errors->first() }}</span>
                 </div>
 
                 
-                <form action="../../../backend/api/register.php" id="multiStepRegisterForm" class="auth-form" novalidate method="post">
+                <form action="{{ route('register') }}" data-verify-url="{{ route('register.verify') }}" id="multiStepRegisterForm" class="auth-form" novalidate method="post">
                     @csrf
                     
                     
                     <div class="auth-step-container" id="step1Container">
-                        
                         <div class="form-group">
-                            <label for="regSchool" class="form-label">Asal Sekolah</label>
-                            <div class="select-wrapper">
-                                <span class="material-symbols-outlined input-icon" aria-hidden="true">school</span>
-                                <select id="regSchool" name="school" class="form-select" required>
-                                    <option value="" disabled selected>-- Pilih Asal Sekolah --</option>
-                                    <option value="SD Negeri 1 Denpasar" data-level="SD">SD Negeri 1 Denpasar (Jenjang SD)</option>
-                                    <option value="SMP Negeri 1 Denpasar" data-level="SMP">SMP Negeri 1 Denpasar (Jenjang SMP)</option>
-                                    <option value="SMA Negeri 1 Denpasar" data-level="SMA">SMA Negeri 1 Denpasar (Jenjang SMA)</option>
-                                </select>
-                                <span class="material-symbols-outlined select-arrow-icon" aria-hidden="true">expand_more</span>
-                            </div>
-                        </div>
-
-                        
-                        <div class="form-group">
-                            <label for="regNis" class="form-label">Nomor Induk Siswa (NIS)</label>
+                            <label for="regNisn" class="form-label">Nomor Induk Siswa Nasional (NISN)</label>
                             <div class="input-wrapper">
                                 <span class="material-symbols-outlined input-icon" aria-hidden="true">badge</span>
-                                <input 
-                                    type="text" 
-                                    id="regNis" 
-                                    name="nis" 
-                                    class="form-input" 
-                                    placeholder="Contoh: 12345678" 
+                                <input
+                                    type="text"
+                                    id="regNisn"
+                                    name="nisn"
+                                    value="{{ old('nisn') }}"
+                                    class="form-input"
+                                    placeholder="Contoh: 0081234570"
+                                    maxlength="12"
                                     inputmode="numeric"
                                     required
                                 >
                             </div>
                         </div>
 
-                        
                         <div class="form-group">
-                            <label for="regClass" class="form-label">Kelas</label>
-                            <div class="select-wrapper">
-                                <span class="material-symbols-outlined input-icon" aria-hidden="true">class</span>
-                                <select id="regClass" name="class" class="form-select" required>
-                                    <option value="" disabled selected>-- Pilih Kelas Terlebih Dahulu --</option>
-                                    <option value="Kelas 1">Kelas 1</option>
-                                    <option value="Kelas 2">Kelas 2</option>
-                                    <option value="Kelas 3">Kelas 3</option>
-                                    <option value="Kelas 4">Kelas 4</option>
-                                    <option value="Kelas 5">Kelas 5</option>
-                                    <option value="Kelas 6">Kelas 6</option>
-                                    <option value="Kelas 7 (VII)">Kelas 7 (VII)</option>
-                                    <option value="Kelas 8 (VIII)">Kelas 8 (VIII)</option>
-                                    <option value="Kelas 9 (IX)">Kelas 9 (IX)</option>
-                                    <option value="Kelas 10 (X)">Kelas 10 (X)</option>
-                                    <option value="Kelas 11 (XI IPA 1)" selected>Kelas 11 (XI IPA 1)</option>
-                                    <option value="Kelas 11 (XI IPS 1)">Kelas 11 (XI IPS 1)</option>
-                                    <option value="Kelas 12 (XII)">Kelas 12 (XII)</option>
-                                </select>
-                                <span class="material-symbols-outlined select-arrow-icon" aria-hidden="true">expand_more</span>
+                            <label for="regBirthDate" class="form-label">Tanggal Lahir</label>
+                            <div class="input-wrapper">
+                                <span class="material-symbols-outlined input-icon" aria-hidden="true">cake</span>
+                                <input
+                                    type="date"
+                                    id="regBirthDate"
+                                    name="birth_date"
+                                    value="{{ old('birth_date') }}"
+                                    max="{{ now()->toDateString() }}"
+                                    class="form-input"
+                                    required
+                                >
                             </div>
                         </div>
 
@@ -150,12 +127,14 @@
                             <label for="regUsername" class="form-label">Nama Pengguna (Username)</label>
                             <div class="input-wrapper">
                                 <span class="material-symbols-outlined input-icon" aria-hidden="true">person</span>
-                                <input 
-                                    type="text" 
-                                    id="regUsername" 
-                                    name="username" 
-                                    class="form-input" 
-                                    placeholder="Contoh: alya_mbg" 
+                                <input
+                                    type="text"
+                                    id="regUsername"
+                                    name="username"
+                                    value="{{ old('username') }}"
+                                    class="form-input"
+                                    placeholder="Contoh: alya_mbg"
+                                    maxlength="50"
                                     autocomplete="username"
                                     required
                                 >
@@ -167,12 +146,14 @@
                             <label for="regEmail" class="form-label">Alamat Email</label>
                             <div class="input-wrapper">
                                 <span class="material-symbols-outlined input-icon" aria-hidden="true">mail</span>
-                                <input 
-                                    type="email" 
-                                    id="regEmail" 
-                                    name="email" 
-                                    class="form-input" 
-                                    placeholder="Contoh: alya@sekolah.id" 
+                                <input
+                                    type="email"
+                                    id="regEmail"
+                                    name="email"
+                                    value="{{ old('email') }}"
+                                    class="form-input"
+                                    placeholder="Contoh: alya@sekolah.id"
+                                    maxlength="100"
                                     autocomplete="email"
                                     required
                                 >
@@ -210,12 +191,12 @@
                             <label for="regConfirmPassword" class="form-label">Konfirmasi Kata Sandi</label>
                             <div class="input-wrapper password-wrapper">
                                 <span class="material-symbols-outlined input-icon" aria-hidden="true">lock_reset</span>
-                                <input 
-                                    type="password" 
-                                    id="regConfirmPassword" 
-                                    name="confirmPassword" 
-                                    class="form-input" 
-                                    placeholder="Ulangi kata sandi yang sama" 
+                                <input
+                                    type="password"
+                                    id="regConfirmPassword"
+                                    name="password_confirmation"
+                                    class="form-input"
+                                    placeholder="Ulangi kata sandi yang sama"
                                     autocomplete="new-password"
                                     required
                                 >
@@ -258,7 +239,7 @@
 
                 
                 <div class="auth-card-footer">
-                    <p class="auth-register-text">Sudah punya akun? <a href="login.html" class="auth-register-link">Masuk Sekarang!</a></p>
+                    <p class="auth-register-text">Sudah punya akun? <a href="{{ route('login') }}" class="auth-register-link">Masuk Sekarang!</a></p>
                 </div>
             </div>
         </div>

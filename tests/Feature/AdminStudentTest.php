@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Allergen;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\SppgUnit;
 use App\Models\Student;
 use App\Models\User;
@@ -54,16 +55,25 @@ class AdminStudentTest extends TestCase
         return [$sppg, $school];
     }
 
+    private function createClass(School $school, string $name): SchoolClass
+    {
+        return SchoolClass::firstOrCreate([
+            'school_id' => $school->id,
+            'name' => $name,
+        ]);
+    }
+
     public function test_admin_can_view_student_page_with_data_and_kpi(): void
     {
         $admin = $this->createAdminUser();
         [$sppg, $school] = $this->createSppgAndSchool();
+        $class = $this->createClass($school, 'VIII-B');
 
         $student = Student::create([
             'nisn' => '0081234567',
             'name' => 'Made Arya',
             'school_id' => $school->id,
-            'class_name' => 'VIII-B',
+            'class_id' => $class->id,
             'recipient_status' => 'active',
         ]);
 
@@ -74,6 +84,7 @@ class AdminStudentTest extends TestCase
         $response->assertViewHas('students');
         $response->assertViewHas('recap');
         $response->assertViewHas('schools');
+        $response->assertViewHas('classes');
         $response->assertSee('Made Arya');
         $response->assertSee('0081234567');
         $response->assertSee('SMP Negeri 1 Denpasar');
@@ -83,12 +94,14 @@ class AdminStudentTest extends TestCase
     {
         $admin = $this->createAdminUser();
         [$sppg, $school] = $this->createSppgAndSchool();
+        $classA = $this->createClass($school, 'VII-A');
+        $classC = $this->createClass($school, 'IX-C');
 
         Student::create([
             'nisn' => '0081111111',
             'name' => 'Ketut Sari',
             'school_id' => $school->id,
-            'class_name' => 'VII-A',
+            'class_id' => $classA->id,
             'recipient_status' => 'active',
         ]);
 
@@ -96,7 +109,7 @@ class AdminStudentTest extends TestCase
             'nisn' => '0082222222',
             'name' => 'Wayan Budi',
             'school_id' => $school->id,
-            'class_name' => 'IX-C',
+            'class_id' => $classC->id,
             'recipient_status' => 'active',
         ]);
 
@@ -114,12 +127,14 @@ class AdminStudentTest extends TestCase
     {
         $admin = $this->createAdminUser();
         [$sppg, $school] = $this->createSppgAndSchool();
+        $class = $this->createClass($school, 'X IPA 1');
 
         $response = $this->actingAs($admin)->json('POST', route('admin.students.store'), [
             'nisn' => '0098765432',
             'name' => 'Ni Komang Ayu',
+            'birth_date' => '2011-04-12',
             'school_id' => $school->id,
-            'class_name' => 'X IPA 1',
+            'class_id' => $class->id,
             'menu_type' => 'Menu Khusus',
             'allergies' => 'Kacang, Seafood',
             'recipient_status' => 'Aktif',
@@ -131,8 +146,9 @@ class AdminStudentTest extends TestCase
         $this->assertDatabaseHas('students', [
             'nisn' => '0098765432',
             'name' => 'Ni Komang Ayu',
+            'birth_date' => '2011-04-12',
             'school_id' => $school->id,
-            'class_name' => 'X IPA 1',
+            'class_id' => $class->id,
             'recipient_status' => 'active',
         ]);
 
@@ -149,12 +165,14 @@ class AdminStudentTest extends TestCase
     {
         $admin = $this->createAdminUser();
         [$sppg, $school] = $this->createSppgAndSchool();
+        $class = $this->createClass($school, 'VIII-D');
 
         $response = $this->actingAs($admin)->post(route('admin.students.store'), [
             'nisn' => '0098765499',
             'name' => 'Wayan Standard Form',
+            'birth_date' => '2011-09-20',
             'school_id' => $school->id,
-            'class_name' => 'VIII-D',
+            'class_id' => $class->id,
             'menu_type' => 'Reguler',
             'recipient_status' => 'Aktif',
         ]);
@@ -165,6 +183,8 @@ class AdminStudentTest extends TestCase
         $this->assertDatabaseHas('students', [
             'nisn' => '0098765499',
             'name' => 'Wayan Standard Form',
+            'birth_date' => '2011-09-20',
+            'class_id' => $class->id,
         ]);
     }
 
@@ -172,12 +192,13 @@ class AdminStudentTest extends TestCase
     {
         $admin = $this->createAdminUser();
         [$sppg, $school] = $this->createSppgAndSchool();
+        $class = $this->createClass($school, 'VII-A');
 
         Student::create([
             'nisn' => '0099999999',
             'name' => 'Siswa Eksis',
             'school_id' => $school->id,
-            'class_name' => 'VII-A',
+            'class_id' => $class->id,
             'recipient_status' => 'active',
         ]);
 
@@ -188,19 +209,21 @@ class AdminStudentTest extends TestCase
         ]);
 
         $response->assertStatus(422);
-        $response->assertJsonValidationErrors(['nisn', 'name', 'school_id']);
+        $response->assertJsonValidationErrors(['nisn', 'name', 'birth_date', 'school_id', 'class_id']);
     }
 
     public function test_admin_can_view_single_student_detail_json(): void
     {
         $admin = $this->createAdminUser();
         [$sppg, $school] = $this->createSppgAndSchool();
+        $class = $this->createClass($school, 'XII IPS 2');
 
         $student = Student::create([
             'nisn' => '0083333333',
             'name' => 'Gede Putra',
+            'birth_date' => '2010-07-15',
             'school_id' => $school->id,
-            'class_name' => 'XII IPS 2',
+            'class_id' => $class->id,
             'recipient_status' => 'active',
         ]);
 
@@ -212,6 +235,9 @@ class AdminStudentTest extends TestCase
         $response->assertStatus(200);
         $response->assertJsonPath('success', true);
         $response->assertJsonPath('data.name', 'Gede Putra');
+        $response->assertJsonPath('data.birth_date', '2010-07-15');
+        $response->assertJsonPath('data.class_id', $class->id);
+        $response->assertJsonPath('data.class_name', 'XII IPS 2');
         $response->assertJsonPath('data.allergies', 'Telur');
         $response->assertJsonPath('data.menu_type', 'Menu Khusus');
     }
@@ -220,20 +246,23 @@ class AdminStudentTest extends TestCase
     {
         $admin = $this->createAdminUser();
         [$sppg, $school] = $this->createSppgAndSchool();
+        $classB = $this->createClass($school, 'IX-B');
+        $classA = $this->createClass($school, 'IX-A');
 
         $student = Student::create([
             'nisn' => '0084444444',
             'name' => 'Luh Putu',
             'school_id' => $school->id,
-            'class_name' => 'IX-B',
+            'class_id' => $classB->id,
             'recipient_status' => 'active',
         ]);
 
         $response = $this->actingAs($admin)->json('PUT', route('admin.students.update', $student->id), [
             'nisn' => '0084444444',
             'name' => 'Luh Putu Cantika',
+            'birth_date' => '2011-01-25',
             'school_id' => $school->id,
-            'class_name' => 'IX-A',
+            'class_id' => $classA->id,
             'recipient_status' => 'Nonaktif',
             'menu_type' => 'Reguler',
             'allergies' => '',
@@ -245,7 +274,8 @@ class AdminStudentTest extends TestCase
         $this->assertDatabaseHas('students', [
             'id' => $student->id,
             'name' => 'Luh Putu Cantika',
-            'class_name' => 'IX-A',
+            'birth_date' => '2011-01-25',
+            'class_id' => $classA->id,
             'recipient_status' => 'inactive',
         ]);
 
@@ -258,12 +288,13 @@ class AdminStudentTest extends TestCase
     {
         $admin = $this->createAdminUser();
         [$sppg, $school] = $this->createSppgAndSchool();
+        $class = $this->createClass($school, 'XI MIPA 3');
 
         $student = Student::create([
             'nisn' => '0085555555',
             'name' => 'Kadek Sujana',
             'school_id' => $school->id,
-            'class_name' => 'XI MIPA 3',
+            'class_id' => $class->id,
             'recipient_status' => 'active',
         ]);
 
