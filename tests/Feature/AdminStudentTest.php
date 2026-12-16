@@ -146,7 +146,6 @@ class AdminStudentTest extends TestCase
         $this->assertDatabaseHas('students', [
             'nisn' => '0098765432',
             'name' => 'Ni Komang Ayu',
-            'birth_date' => '2011-04-12',
             'school_id' => $school->id,
             'class_id' => $class->id,
             'recipient_status' => 'active',
@@ -154,6 +153,7 @@ class AdminStudentTest extends TestCase
 
         $student = Student::where('nisn', '0098765432')->first();
         $this->assertNotNull($student);
+        $this->assertSame('2011-04-12', $student->birth_date?->format('Y-m-d'));
         $this->assertEquals(2, $student->allergies()->count());
 
         $this->assertDatabaseHas('activity_logs', [
@@ -183,9 +183,12 @@ class AdminStudentTest extends TestCase
         $this->assertDatabaseHas('students', [
             'nisn' => '0098765499',
             'name' => 'Wayan Standard Form',
-            'birth_date' => '2011-09-20',
             'class_id' => $class->id,
         ]);
+
+        $created = Student::where('nisn', '0098765499')->first();
+        $this->assertNotNull($created);
+        $this->assertSame('2011-09-20', $created->birth_date?->format('Y-m-d'));
     }
 
     public function test_create_student_validates_required_fields_and_unique_nisn(): void
@@ -274,10 +277,10 @@ class AdminStudentTest extends TestCase
         $this->assertDatabaseHas('students', [
             'id' => $student->id,
             'name' => 'Luh Putu Cantika',
-            'birth_date' => '2011-01-25',
             'class_id' => $classA->id,
             'recipient_status' => 'inactive',
         ]);
+        $this->assertSame('2011-01-25', $student->fresh()->birth_date?->format('Y-m-d'));
 
         $this->assertDatabaseHas('activity_logs', [
             'title' => 'Data Siswa Diperbarui',
