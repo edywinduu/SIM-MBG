@@ -73,7 +73,6 @@
         <div class="container">
             <section class="sppg-page-head">
                 <div>
-                    <div class="sppg-eyebrow"><span class="pill pill-green">? Layer 3 • Modul SPPG</span><span>Periode Distribusi: Oktober 2026</span></div>
                     <h1 class="sppg-title">Review & Evaluasi Kepuasan Menu MBG</h1>
                     <p class="sppg-sub">Umpan balik komprehensif dari sekolah mitra, pengawas UKS, dan audit konsumsi gizi harian.</p>
                 </div>
