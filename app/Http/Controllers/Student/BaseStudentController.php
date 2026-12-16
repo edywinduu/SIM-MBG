@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\MenuSchedule;
+use App\Models\Pickup;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\User;
+use Carbon\Carbon;
 
 abstract class BaseStudentController extends Controller
 {
@@ -64,5 +66,59 @@ abstract class BaseStudentController extends Controller
         }
 
         return $schedule;
+    }
+
+    /**
+     * Menyelaraskan status pengambilan hari ini secara otomatis berdasarkan jam selesai distribusi.
+     */
+    protected function syncTodayPickupStatus(?Student $student, ?School $school): ?Pickup
+    {
+        if (! $student) {
+            return null;
+        }
+
+        $pickup = $student->pickups()->today()->first();
+
+        if ($pickup && $pickup->isClaimed()) {
+            return $pickup;
+        }
+
+        $distribution = null;
+        if ($school) {
+            $distribution = $school->distributions()->today()->first()
+                ?? $school->distributions()->latest('date')->first();
+        }
+
+        $etaEndTime = ($distribution && $distribution->eta_end)
+            ? Carbon::parse($distribution->eta_end)->format('H:i:s')
+            : '12:30:00';
+        $distributionEndAt = today()->setTimeFromTimeString($etaEndTime);
+
+        if (now()->lt($distributionEndAt)) {
+            return $pickup;
+        }
+
+        $hasTodaySelection = $student->selections()
+            ->whereHas('schedule', fn ($query) => $query->whereDate('date', today()))
+            ->exists();
+
+        if (! $hasTodaySelection && ! $pickup) {
+            return null;
+        }
+
+        if (! $pickup) {
+            return $student->pickups()->create([
+                'date' => today(),
+                'status' => 'picked_up',
+                'pickup_time' => $distributionEndAt,
+            ]);
+        }
+
+        $pickup->update([
+            'status' => 'picked_up',
+            'pickup_time' => $distributionEndAt,
+        ]);
+
+        return $pickup;
     }
 }

@@ -74,6 +74,8 @@ class MenuScheduleSeeder extends Seeder
                 [
                     'cycle' => $schedule['cycle'],
                     'cutoff_time' => $schedule['cutoff_time'],
+                    'is_active' => true,
+                    'is_default' => true,
                 ]
             );
         }

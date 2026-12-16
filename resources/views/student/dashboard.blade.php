@@ -148,11 +148,16 @@
                         <div class="tomorrow-action-box">
                             <div class="tomorrow-meta">
                                 <h4>Pemilihan menu {{ now()->addDay()->translatedFormat('l, d F Y') }}</h4>
-                                <p>Batas waktu pemilihan ditutup malam ini pukul {{ $cutoffTime ?? '20:00 WITA' }}</p>
+                                @if ($tomorrowSelectedMenu ?? null)
+                                    <p>Menu terpilih: <strong>{{ $tomorrowSelectedMenu->name }}</strong><br>
+                                    Dapat diubah sebelum pukul {{ $cutoffTime ?? '20:00 WITA' }}</p>
+                                @else
+                                    <p>Batas waktu pemilihan ditutup malam ini pukul {{ $cutoffTime ?? '20:00 WITA' }}</p>
+                                @endif
                             </div>
                             <a href="{{ route('student.menu') }}" class="btn btn-primary btn-sm">
-                                <span>Pilih Menu</span>
-                                <span class="material-symbols-outlined" style="font-size: 16px;">arrow_forward</span>
+                                <span>{{ ($tomorrowSelectedMenu ?? null) ? 'Ubah Menu' : 'Pilih Menu' }}</span>
+                                <span class="material-symbols-outlined" style="font-size: 16px;">{{ ($tomorrowSelectedMenu ?? null) ? 'edit' : 'arrow_forward' }}</span>
                             </a>
                         </div>
                     </article>

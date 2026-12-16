@@ -19,9 +19,9 @@ class StudentSeeder extends Seeder
             [
                 'username' => 'siswa',
                 'nisn' => '0081234567',
-                'name' => 'Alya MBG',
+                'name' => 'Satria',
                 'school_npsn' => '50103120',
-                'class_name' => 'AKU IPA',
+                'class_name' => 'VII A',
                 'recipient_status' => 'active',
             ],
             [

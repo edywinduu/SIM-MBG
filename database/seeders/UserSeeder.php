@@ -20,7 +20,7 @@ class UserSeeder extends Seeder
                 'username' => 'siswa',
                 'email' => 'edy@sekolah.id',
                 'password_hash' => Hash::make('123'),
-                'full_name' => 'edy keren',
+                'full_name' => 'Satria',
                 'role' => 'student',
                 'institution' => 'SMP Negeri 1 Denpasar',
                 'status' => 'active',
