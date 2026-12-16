@@ -21,24 +21,21 @@ class StudentReviewSeeder extends Seeder
                 'menu_name' => 'Paket Ayam Panggang Madu & Capcay Sayur',
                 'rating' => 5,
                 'comment' => 'Delicious and well portioned!',
-            ],
-            [
-                'student_nisn' => '0081234567',
-                'menu_name' => 'Paket Rolade Daging Sapi & Sup Sayur Bening',
-                'rating' => 4,
-                'comment' => 'Tender beef roll and fresh soup',
+                'created_at' => now()->subDay(),
             ],
             [
                 'student_nisn' => '0081234568',
                 'menu_name' => 'Paket Ikan Bakar Sambal Dabu & Cah Kangkung',
                 'rating' => 5,
                 'comment' => 'Safe for my allergy and healthy',
+                'created_at' => now()->subDay(),
             ],
             [
                 'student_nisn' => '0081234569',
                 'menu_name' => 'Paket Ikan Bakar Sambal Dabu & Cah Kangkung',
                 'rating' => 3,
                 'comment' => 'A bit mild in taste',
+                'created_at' => now()->subDay(),
             ],
         ];
 
@@ -58,7 +55,7 @@ class StudentReviewSeeder extends Seeder
                 [
                     'rating' => $review['rating'],
                     'comment' => $review['comment'],
-                    'created_at' => now(),
+                    'created_at' => $review['created_at'],
                 ]
             );
         }

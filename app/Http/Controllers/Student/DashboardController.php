@@ -69,13 +69,20 @@ class DashboardController extends BaseStudentController
             $cutoffTime = Carbon::parse($tomorrowSchedule->cutoff_time)->format('H:i').' WITA';
         }
 
-        // 4. Ambil menu yang dipilih siswa untuk hari ini melalui relasi Eloquent
+        // 4. Ambil menu yang dipilih siswa untuk hari ini & besok melalui relasi Eloquent
         $todaySelectedMenu = null;
+        $tomorrowSelectedMenu = null;
         $selectedMenu = null;
         if ($student) {
             $todaySelectedMenu = $student->selectedMenus()
                 ->join('menu_schedules', 'menu_selections.schedule_id', '=', 'menu_schedules.id')
                 ->whereDate('menu_schedules.date', today())
+                ->select('menus.*')
+                ->first();
+
+            $tomorrowSelectedMenu = $student->selectedMenus()
+                ->join('menu_schedules', 'menu_selections.schedule_id', '=', 'menu_schedules.id')
+                ->whereDate('menu_schedules.date', $tomorrowDate)
                 ->select('menus.*')
                 ->first();
 
@@ -147,11 +154,8 @@ class DashboardController extends BaseStudentController
             }
         }
 
-        // 6. Status pengambilan makan siang hari ini oleh siswa
-        $todayPickup = null;
-        if ($student) {
-            $todayPickup = $student->pickups()->today()->first();
-        }
+        // 6. Status pengambilan makan siang hari ini oleh siswa (otomatis mengikuti jam distribusi)
+        $todayPickup = $this->syncTodayPickupStatus($student, $school);
 
         return view('student.dashboard', compact(
             'distribution',
@@ -160,6 +164,7 @@ class DashboardController extends BaseStudentController
             'student',
             'selectedMenu',
             'todaySelectedMenu',
+            'tomorrowSelectedMenu',
             'isAfterDistribution',
             'canReviewToday',
             'todayReview',

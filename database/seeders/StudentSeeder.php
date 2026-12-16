@@ -19,10 +19,10 @@ class StudentSeeder extends Seeder
             [
                 'username' => 'siswa',
                 'nisn' => '0081234567',
-                'name' => 'Alya MBG',
+                'name' => 'Satria',
                 'birth_date' => '2011-05-14',
                 'school_npsn' => '50103120',
-                'class_name' => 'VIII A',
+                'class_name' => 'VII A',
                 'recipient_status' => 'active',
             ],
             [
