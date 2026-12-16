@@ -13,6 +13,8 @@ class Menu extends Model
 
     protected $table = 'menus';
 
+    public const DEFAULT_IMAGE_URL = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80';
+
     public $timestamps = false;
 
     // Kolom-kolom yang diizinkan untuk mass-assignment
@@ -37,6 +39,29 @@ class Menu extends Model
         }
 
         return array_map('trim', explode(',', $this->description));
+    }
+
+    /**
+     * Accessor: Mengembalikan URL gambar menu (mendukung URL eksternal maupun path di storage public).
+     */
+    public function getImageUrlAttribute(): string
+    {
+        $image = trim((string) ($this->image ?? ''));
+
+        if ($image === '') {
+            return self::DEFAULT_IMAGE_URL;
+        }
+
+        if (str_starts_with($image, 'http://') || str_starts_with($image, 'https://') || str_starts_with($image, '/')) {
+            return $image;
+        }
+
+        $normalized = ltrim($image, '/');
+        if (str_starts_with($normalized, 'storage/') || str_starts_with($normalized, 'assets/')) {
+            return asset($normalized);
+        }
+
+        return asset('storage/'.$normalized);
     }
 
     /**

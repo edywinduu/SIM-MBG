@@ -7,6 +7,8 @@ use App\Models\MenuSchedule;
 use App\Models\SppgUnit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SPPGMenuLimitTest extends TestCase
@@ -94,6 +96,39 @@ class SPPGMenuLimitTest extends TestCase
             ]);
 
         $this->assertSame(3, MenuSchedule::where('sppg_id', $sppg->id)->whereDate('date', today())->active()->count());
+    }
+
+    public function test_sppg_can_store_menu_with_uploaded_image_in_public_storage(): void
+    {
+        $this->withoutMiddleware();
+        Storage::fake('public');
+
+        $user = $this->createSppgUser();
+        $this->createSppgUnit();
+
+        $file = UploadedFile::fake()->create('menu.jpg', 100, 'image/jpeg');
+
+        $response = $this->actingAs($user)->post(route('sppg.menu.store'), [
+            'name' => 'Paket Ayam Storage',
+            'desc' => 'Nasi, Ayam, Sayur',
+            'kcal' => 620,
+            'cat' => 'reguler',
+            'date' => today()->toDateString(),
+            'image' => $file,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'menu' => [
+                    'name' => 'Paket Ayam Storage',
+                ],
+            ]);
+
+        $menu = Menu::where('name', 'Paket Ayam Storage')->firstOrFail();
+        $this->assertStringStartsWith('menus/', (string) $menu->image);
+        Storage::disk('public')->assertExists($menu->image);
+        $this->assertStringContainsString('/storage/menus/', $menu->image_url);
     }
 
     private function createSppgUnit(): SppgUnit

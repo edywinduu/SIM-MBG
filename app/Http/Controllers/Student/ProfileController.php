@@ -9,7 +9,10 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 class ProfileController extends BaseStudentController
 {
@@ -61,6 +64,12 @@ class ProfileController extends BaseStudentController
             'allergens' => 'nullable|array',
             'allergens.*' => 'string|max:50',
             'medical_notes' => 'nullable|string|max:1000',
+        ], [
+            'allergens.array' => 'Format daftar alergi tidak valid.',
+            'allergens.*.string' => 'Setiap item alergi harus berupa teks.',
+            'allergens.*.max' => 'Nama alergi maksimal 50 karakter.',
+            'medical_notes.string' => 'Catatan medis harus berupa teks.',
+            'medical_notes.max' => 'Catatan medis maksimal 1.000 karakter.',
         ]);
 
         $selectedAllergens = $request->input('allergens', []);
@@ -96,6 +105,11 @@ class ProfileController extends BaseStudentController
     {
         $request->validate([
             'name' => 'required|string|min:2|max:255',
+        ], [
+            'name.required' => 'Nama profil wajib diisi.',
+            'name.string' => 'Nama profil harus berupa teks.',
+            'name.min' => 'Nama profil minimal 2 karakter.',
+            'name.max' => 'Nama profil maksimal 255 karakter.',
         ]);
 
         $user = Auth::user();
@@ -122,12 +136,80 @@ class ProfileController extends BaseStudentController
     }
 
     /**
+     * Memperbarui username akun siswa.
+     */
+    public function updateUsername(Request $request): JsonResponse
+    {
+        /** @var User|null $user */
+        $user = Auth::user();
+
+        if (! $user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Sesi pengguna tidak ditemukan.',
+            ], 401);
+        }
+
+        $validated = $request->validate([
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:50',
+                'alpha_dash',
+                Rule::unique('users', 'username')->ignore($user->id),
+            ],
+        ], [
+            'username.required' => 'Username wajib diisi.',
+            'username.string' => 'Username harus berupa teks.',
+            'username.min' => 'Username minimal 3 karakter.',
+            'username.max' => 'Username maksimal 50 karakter.',
+            'username.alpha_dash' => 'Username hanya boleh berisi huruf, angka, tanda hubung (-), dan garis bawah (_).',
+            'username.unique' => 'Username tersebut sudah digunakan oleh pengguna lain.',
+        ]);
+
+        $newUsername = trim($validated['username']);
+        $user->update([
+            'username' => $newUsername,
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Username berhasil diubah menjadi \"{$newUsername}\"!",
+            'username' => $newUsername,
+        ]);
+    }
+
+    /**
      * Mengunggah dan memperbarui foto profil siswa.
      */
     public function updateAvatar(Request $request): JsonResponse
     {
+        $uploadedFile = $request->file('avatar');
+        if ($uploadedFile && ! $uploadedFile->isValid()) {
+            $errorCode = $uploadedFile->getError();
+            $message = in_array($errorCode, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                ? 'Ukuran foto terlalu besar. Maksimal ukuran foto adalah 2 MB.'
+                : 'Berkas foto gagal diunggah ke server. Silakan coba lagi dengan berkas gambar lain.';
+
+            return response()->json([
+                'status' => 'error',
+                'message' => $message,
+                'errors' => [
+                    'avatar' => [$message],
+                ],
+            ], 422);
+        }
+
         $request->validate([
-            'avatar' => 'required|file|mimes:jpeg,png,jpg,webp|max:2048',
+            'avatar' => 'required|file|image|mimes:jpeg,png,jpg,webp|max:2048',
+        ], [
+            'avatar.required' => 'Silakan pilih berkas foto profil terlebih dahulu.',
+            'avatar.uploaded' => 'Ukuran foto terlalu besar atau proses unggah gagal. Maksimal ukuran foto adalah 2 MB.',
+            'avatar.file' => 'Berkas yang diunggah tidak valid.',
+            'avatar.image' => 'Berkas harus berupa gambar yang valid (JPEG, PNG, JPG, atau WEBP).',
+            'avatar.mimes' => 'Format foto tidak didukung. Gunakan format JPEG, PNG, JPG, atau WEBP.',
+            'avatar.max' => 'Ukuran foto terlalu besar. Maksimal ukuran foto adalah 2 MB.',
         ]);
 
         $student = $this->resolveStudent(Auth::user());
@@ -140,26 +222,38 @@ class ProfileController extends BaseStudentController
         }
 
         if ($request->hasFile('avatar')) {
-            $file = $request->file('avatar');
-            $filename = 'avatar_'.$student->id.'_'.time().'.'.$file->getClientOriginalExtension();
-            $destinationPath = public_path('uploads/avatars');
+            try {
+                $file = $request->file('avatar');
+                $filename = 'avatar_'.$student->id.'_'.time().'.'.$file->getClientOriginalExtension();
+                $path = Storage::disk('public')->putFileAs('avatars', $file, $filename);
 
-            if (! file_exists($destinationPath)) {
-                mkdir($destinationPath, 0755, true);
+                if (! is_string($path) || $path === '') {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Gagal menyimpan foto profil ke penyimpanan server.',
+                    ], 500);
+                }
+
+                $oldPicture = $student->profile_picture;
+                if (is_string($oldPicture) && str_starts_with($oldPicture, 'avatars/')) {
+                    Storage::disk('public')->delete($oldPicture);
+                }
+
+                $student->update([
+                    'profile_picture' => $path,
+                ]);
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Foto profil berhasil diperbarui!',
+                    'avatar_url' => asset('storage/'.$path),
+                ]);
+            } catch (Throwable) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Terjadi kesalahan saat menyimpan foto profil. Silakan coba lagi.',
+                ], 500);
             }
-
-            $file->move($destinationPath, $filename);
-            $avatarUrl = asset('uploads/avatars/'.$filename);
-
-            $student->update([
-                'profile_picture' => $avatarUrl,
-            ]);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Foto profil berhasil diperbarui!',
-                'avatar_url' => $avatarUrl,
-            ]);
         }
 
         return response()->json([

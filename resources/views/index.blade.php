@@ -54,10 +54,13 @@
                         };
                         $displayName = $authUser->full_name ?: $authUser->username;
                         $initial = strtoupper(substr($displayName, 0, 1));
+                        $navPic = $authUser->student?->profile_picture_url;
                     @endphp
                     <a href="{{ route('dashboard') }}" class="student-user-chip" title="Buka Dashboard">
                         <div class="student-user-avatar">
-                            @if(!empty($authUser->avatar) && file_exists(public_path($authUser->avatar)))
+                            @if ($navPic)
+                                <img src="{{ $navPic }}" alt="{{ $displayName }}">
+                            @elseif(!empty($authUser->avatar) && file_exists(public_path($authUser->avatar)))
                                 <img src="{{ asset($authUser->avatar) }}" alt="{{ $displayName }}">
                             @else
                                 <img src="https://ui-avatars.com/api/?name={{ urlencode($displayName) }}&background=297373&color=ffffff&bold=true" alt="{{ $displayName }}" onerror="this.onerror=null; this.parentElement.innerText='{{ $initial }}';">
@@ -106,7 +109,7 @@
 
                     <h1 class="hero-title">SIM-MBG</h1>
 
-                    <p class="hero-tagline">Siap memilih menu hari ini? ??</p>
+                    <p class="hero-tagline">Siap memilih menu hari ini?</p>
 
                     <p class="hero-desc">
                         Sistem Informasi Manajemen Makan Bergizi Gratis terintegrasi untuk memastikan setiap siswa menerima asupan yang diinginkan!

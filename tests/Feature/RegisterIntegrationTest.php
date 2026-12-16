@@ -189,6 +189,12 @@ class RegisterIntegrationTest extends TestCase
         $this->assertSame($user->id, $student->user_id);
         $this->assertSame(1, Student::count());
 
+        $this->assertDatabaseHas('activity_logs', [
+            'sppg_id' => $school->sppg_id,
+            'title' => 'Aktivasi Akun Siswa',
+            'status' => 'Terverifikasi',
+        ]);
+
         $this->assertAuthenticatedAs($user);
     }
 

@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'register',
             'api/*',
         ]);
+	$middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

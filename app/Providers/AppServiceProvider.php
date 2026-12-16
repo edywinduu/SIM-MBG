@@ -21,6 +21,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+	if (str_contains(config('app.url'), 'https://')) {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
+
         Carbon::setLocale('id');
 
         // Berlaku untuk SEMUA file blade (*), atau khusus 'student.*'

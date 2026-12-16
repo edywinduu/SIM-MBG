@@ -50,9 +50,16 @@
                     $authUser = Auth::user();
                     $displayName = $authUser?->full_name ?: ($authUser?->username ?? 'Siswa');
                     $initial = strtoupper(substr($displayName, 0, 1));
+                    $navPic = ($student ?? $authUser?->student)?->profile_picture_url ?? null;
                 @endphp
                 <a href="{{ route('student.profile') }}" class="student-user-chip" title="Lihat Profil Saya">
-                    <div class="student-user-avatar">{{ $initial }}</div>
+                    <div class="student-user-avatar">
+                        @if ($navPic)
+                            <img src="{{ $navPic }}" alt="Foto Profil">
+                        @else
+                            {{ $initial }}
+                        @endif
+                    </div>
                     <div class="student-user-meta">
                         <span class="student-user-name student-display-name">{{ $displayName }}</span>
                         <span class="student-user-role">Siswa</span>

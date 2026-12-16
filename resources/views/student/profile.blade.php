@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/global.css') }}">
     <link rel="stylesheet" href="{{ asset('css/components.css') }}">
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pages/siswa.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pages/siswa.css') }}?v={{ filemtime(public_path('css/pages/siswa.css')) }}">
 </head>
 <body id="profilePage">
     
@@ -50,7 +50,7 @@
                     $authUser = Auth::user();
                     $displayName = ($authUser?->full_name ?: ($authUser?->username ?? 'Siswa'));
                     $navInitial = strtoupper(substr($displayName, 0, 1));
-                    $navPic = $student?->profile_picture ?? null;
+                    $navPic = $student?->profile_picture_url ?? null;
                 @endphp
                 <a href="{{ route('student.profile') }}" class="student-user-chip" title="Lihat Profil Saya">
                     <div class="student-user-avatar">
@@ -95,7 +95,7 @@
                         $authUser = Auth::user();
                         $displayName = ($authUser?->full_name ?: ($authUser?->username ?? 'Siswa'));
                         $initial = strtoupper(substr($displayName, 0, 1));
-                        $profilePic = $student?->profile_picture ?? null;
+                        $profilePic = $student?->profile_picture_url ?? null;
                     @endphp
                     <div class="profile-avatar-wrapper">
                         <div class="profile-big-avatar" id="profileAvatarDisplay">
@@ -111,19 +111,36 @@
                     </div>
 
                     <input type="file" id="avatarFileInput" accept="image/*" style="display: none;" aria-label="Unggah Foto Profil">
-                    <button type="button" class="btn-upload-text" id="btnEditProfileTrigger" title="Ubah Nama Profil / Username">
+                    <button type="button" class="btn-upload-text" id="btnEditProfileTrigger" title="Ubah Username">
                         <span class="material-symbols-outlined" style="font-size: 16px;">edit</span>
                         <span>Ubah Profil</span>
                     </button>
 
-                    <h2 class="profile-user-title student-display-name">{{ $displayName }}</h2>
+                    <h2 class="profile-user-title student-display-name" id="profileDisplayNameTitle">{{ $displayName }}</h2>
                     <p class="profile-school-subtitle student-display-school">{{ $school?->name ?? ($user?->institution ?? 'Sekolah Mitra MBG') }}</p>
 
                     <div class="profile-sidebar-meta-list">
-                        <div class="profile-meta-row">
-                            <span class="profile-meta-lbl">Nama Lengkap</span>
-                            <span class="profile-meta-val student-display-nis">{{ $student?->name ?? '–' }}</span>
+                        <div class="profile-meta-row" id="profileUsernameRow">
+                            <span class="profile-meta-lbl">Username</span>
+                            <span class="profile-meta-val" id="profileUsernameDisplay">{{ $authUser?->username ?? '–' }}</span>
                         </div>
+                        <form id="editUsernameInlineForm" class="profile-inline-edit-form" hidden novalidate>
+                            <input
+                                type="text"
+                                id="inlineUsernameInput"
+                                class="profile-inline-name-input"
+                                value="{{ $authUser?->username ?? '' }}"
+                                placeholder="Masukkan username baru..."
+                                minlength="3"
+                                maxlength="50"
+                                required
+                                aria-label="Username"
+                            >
+                            <div class="profile-inline-edit-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" id="cancelInlineUsernameBtn">Batal</button>
+                                <button type="submit" class="btn btn-primary btn-sm" id="saveInlineUsernameBtn">Simpan</button>
+                            </div>
+                        </form>
                         <div class="profile-meta-row">
                             <span class="profile-meta-lbl">NISN / NIS</span>
                             <span class="profile-meta-val student-display-nis">{{ $student?->nisn ?? '–' }}</span>
@@ -133,16 +150,8 @@
                             <span class="profile-meta-val">{{ $student?->class_name ?? '–' }}</span>
                         </div>
                         <div class="profile-meta-row">
-                            <span class="profile-meta-lbl">Tingkat Sekolah</span>
-                            <span class="profile-meta-val">{{ ($school?->education_level ?? 'SMP') . ' / Sederajat' }}</span>
-                        </div>
-                        <div class="profile-meta-row">
                             <span class="profile-meta-lbl">Unit Dapur SPPG</span>
                             <span class="profile-meta-val">{{ $sppgUnit?->name ?? 'SPPG Denpasar Barat 01' }}</span>
-                        </div>
-                        <div class="profile-meta-row">
-                            <span class="profile-meta-lbl">Status Penerima</span>
-                            <span class="profile-meta-val" style="color: var(--color-primary);">✓ {{ ($student?->recipient_status ?? 'active') === 'active' ? 'Terdaftar Aktif' : 'Non-Aktif' }}</span>
                         </div>
                     </div>
                 </aside>
@@ -227,34 +236,6 @@
         </div>
     </main>
 
-    
-    <div class="student-modal-backdrop" id="editUsernameModal" role="dialog" aria-modal="true" aria-labelledby="modalUsernameTitle">
-        <div class="student-modal-card">
-            <div class="student-modal-header">
-                <h3 id="modalUsernameTitle">Ubah Nama Profil Siswa</h3>
-                <button type="button" class="modal-close-btn" id="closeUsernameModalBtn" aria-label="Tutup Modal">
-                    <span class="material-symbols-outlined">close</span>
-                </button>
-            </div>
-
-            <form id="editUsernameForm">
-                <div class="student-modal-body">
-                    <div class="form-group" style="margin-bottom: var(--space-16);">
-                        <label for="newUsernameInput" style="display: block; font-size: 14px; font-weight: 700; color: #0B1C30; margin-bottom: 6px;">Nama Lengkap / Username:</label>
-                        <input type="text" id="newUsernameInput" class="form-textarea" style="min-height: 44px; height: 44px; padding: 8px 12px;" required placeholder="Masukkan nama profil baru..." value="{{ $displayName }}">
-                    </div>
-                    <p style="font-size: 12px; color: #62748E; margin: 0;">Nama ini akan tampil di seluruh sapaan dashboard, ulasan makanan, dan navbar siswa.</p>
-                </div>
-
-                <div class="student-modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" id="cancelUsernameModalBtn">Batal</button>
-                    <button type="submit" class="btn btn-primary btn-sm" id="saveUsernameBtn">Simpan Nama</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    
     <footer class="main-footer">
         <div class="container">
             <div class="footer-bottom">
@@ -266,6 +247,6 @@
 
     
     <script src="{{ asset('js/main.js') }}"></script>
-    <script src="{{ asset('js/pages/siswa.js') }}"></script>
+    <script src="{{ asset('js/pages/siswa.js') }}?v={{ filemtime(public_path('js/pages/siswa.js')) }}"></script>
 </body>
 </html>

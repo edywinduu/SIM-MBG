@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Models\Menu;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -80,7 +81,7 @@ class HistoryController extends BaseStudentController
                     'rating' => (int) $rev->rating,
                     'review' => $rev->comment ?? '',
                     'macros' => $macros,
-                    'image' => $menu?->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+                    'image' => $menu?->image_url ?: Menu::DEFAULT_IMAGE_URL,
                 ];
             }
 
@@ -147,7 +148,7 @@ class HistoryController extends BaseStudentController
                     'rating' => 0,
                     'review' => 'Belum ada ulasan untuk menu ini. Berikan masukan Anda kepada penyedia dapur SPPG.',
                     'macros' => $macros,
-                    'image' => $menu?->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+                    'image' => $menu?->image_url ?: Menu::DEFAULT_IMAGE_URL,
                 ];
             }
         }

@@ -138,7 +138,7 @@
                     </div>
                     @if ($todayMenu)
                         <div class="sppg-today-img">
-                            <img src="{{ $todayMenu->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80' }}" alt="{{ $todayMenu->name }}" loading="lazy">
+                            <img src="{{ $todayMenu->image_url }}" alt="{{ $todayMenu->name }}" loading="lazy">
                             <div class="sppg-today-cap">
                                 <small>{{ match ($todayMenu->category) { 'special' => 'PAKET MENU SPESIAL', 'backup' => 'PAKET MENU CADANGAN', default => 'PAKET MENU STANDAR' } }}</small>
                                 <strong>{{ $todayMenu->name }}</strong>

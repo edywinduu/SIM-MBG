@@ -1594,11 +1594,52 @@
   color: var(--color-white);
 }
 
+.btn-upload-text[hidden],
+.profile-user-title[hidden],
+.profile-meta-val[hidden] {
+  display: none;
+}
+
 .profile-user-title {
   font-size: var(--font-size-2xl);
   font-weight: 800;
   color: #0B1C30;
   margin-bottom: 4px;
+}
+
+.profile-inline-edit-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: var(--space-12);
+}
+
+.profile-inline-edit-form[hidden] {
+  display: none;
+}
+
+.profile-inline-name-input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: #0B1C30;
+  text-align: center;
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-white);
+  outline: none;
+}
+
+.profile-inline-name-input:focus {
+  box-shadow: 0 0 0 3px rgba(41, 115, 115, 0.16);
+}
+
+.profile-inline-edit-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
 }
 
 .profile-school-subtitle {

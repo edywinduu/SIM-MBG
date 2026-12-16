@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
+use App\Models\SppgUnit;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -170,6 +172,20 @@ class AuthController extends Controller
 
             $student->user_id = $user->id;
             $student->save();
+
+            $sppgId = $student->school?->sppg_id ?? SppgUnit::query()->value('id');
+            if ($sppgId) {
+                $classLabel = $student->class_name ? " ({$student->class_name})" : '';
+                $schoolLabel = $student->school?->name ? " dari {$student->school->name}" : '';
+
+                ActivityLog::create([
+                    'sppg_id' => $sppgId,
+                    'title' => 'Aktivasi Akun Siswa',
+                    'description' => "Siswa {$student->name}{$classLabel}{$schoolLabel} berhasil mengaktifkan akun (@{$user->username}).",
+                    'status' => 'Terverifikasi',
+                    'created_at' => now(),
+                ]);
+            }
 
             return [$user, $student];
         });

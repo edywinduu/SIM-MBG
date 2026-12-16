@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class StudentProfileTest extends TestCase
@@ -101,6 +102,7 @@ class StudentProfileTest extends TestCase
     public function test_student_can_update_avatar(): void
     {
         $this->withoutMiddleware();
+        Storage::fake('public');
 
         $user = $this->getStudentUser();
         $student = Student::where('user_id', $user->id)->first();
@@ -116,8 +118,9 @@ class StudentProfileTest extends TestCase
                 'status' => 'success',
             ]);
 
-        $this->assertDatabaseHas('students', [
-            'id' => $student->id,
-        ]);
+        $student->refresh();
+        $this->assertNotNull($student->profile_picture);
+        $this->assertStringStartsWith('avatars/', $student->profile_picture);
+        Storage::disk('public')->assertExists($student->profile_picture);
     }
 }

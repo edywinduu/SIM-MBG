@@ -76,6 +76,29 @@ class Student extends Model
     }
 
     /**
+     * Accessor: Mengembalikan URL foto profil siswa dari storage public atau path/URL legacy.
+     */
+    public function getProfilePictureUrlAttribute(): ?string
+    {
+        $picture = trim((string) ($this->profile_picture ?? ''));
+
+        if ($picture === '') {
+            return null;
+        }
+
+        if (str_starts_with($picture, 'http://') || str_starts_with($picture, 'https://') || str_starts_with($picture, '/')) {
+            return $picture;
+        }
+
+        $normalized = ltrim($picture, '/');
+        if (str_starts_with($normalized, 'storage/') || str_starts_with($normalized, 'uploads/')) {
+            return asset($normalized);
+        }
+
+        return asset('storage/'.$normalized);
+    }
+
+    /**
      * Get the menus selected by the student.
      */
     public function selectedMenus(): BelongsToMany

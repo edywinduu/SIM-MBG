@@ -127,6 +127,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/profile', [StudentProfileController::class, 'index'])->name('profile');
         Route::post('/profile/allergies', [StudentProfileController::class, 'updateAllergies'])->name('profile.allergies');
         Route::post('/profile/name', [StudentProfileController::class, 'updateName'])->name('profile.name');
+        Route::post('/profile/username', [StudentProfileController::class, 'updateUsername'])->name('profile.username');
         Route::post('/profile/avatar', [StudentProfileController::class, 'updateAvatar'])->name('profile.avatar');
         Route::get('/review', [StudentHistoryController::class, 'review'])->name('review');
     });
