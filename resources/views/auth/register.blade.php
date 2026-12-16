@@ -268,7 +268,6 @@
         </div>
     </main>
 
-    
     <script src="{{ asset('js/pages/register.js') }}"></script>
 </body>
 </html>
