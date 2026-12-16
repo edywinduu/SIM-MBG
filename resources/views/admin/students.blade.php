@@ -348,6 +348,12 @@
                         </div>
                     </div>
 
+                    <div class="admin-form-group">
+                        <label for="studentFormBirthDate" class="admin-form-label">Tanggal Lahir <span class="required">*</span></label>
+                        <input type="date" id="studentFormBirthDate" name="birth_date" class="admin-form-input" max="{{ now()->toDateString() }}" required>
+                        <span class="admin-form-help">Digunakan siswa bersama NISN untuk verifikasi klaim akun.</span>
+                    </div>
+
                     <div class="form-grid-2">
                         <div class="admin-form-group">
                             <label for="studentFormSchool" class="admin-form-label">Sekolah <span class="required">*</span></label>
@@ -360,7 +366,12 @@
                         </div>
                         <div class="admin-form-group">
                             <label for="studentFormClass" class="admin-form-label">Kelas <span class="required">*</span></label>
-                            <input type="text" id="studentFormClass" name="class_name" class="admin-form-input" placeholder="Contoh: XI IPA 1" required>
+                            <select id="studentFormClass" name="class_id" class="admin-form-select" required>
+                                <option value="" disabled selected>Pilih Sekolah Terlebih Dahulu</option>
+                                @foreach($classes as $classItem)
+                                    <option value="{{ $classItem->id }}" data-school-id="{{ $classItem->school_id }}">{{ $classItem->name }}</option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
 

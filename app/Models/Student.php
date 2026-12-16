@@ -20,11 +20,28 @@ class Student extends Model
         'user_id',
         'nisn',
         'name',
+        'birth_date',
         'school_id',
-        'class_name',
+        'class_id',
         'recipient_status',
         'profile_picture',
     ];
+
+    protected $appends = [
+        'class_name',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'birth_date' => 'date',
+        ];
+    }
 
     /**
      * Get the user account associated with the student.
@@ -40,6 +57,22 @@ class Student extends Model
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class, 'school_id');
+    }
+
+    /**
+     * Get the class associated with the student.
+     */
+    public function schoolClass(): BelongsTo
+    {
+        return $this->belongsTo(SchoolClass::class, 'class_id');
+    }
+
+    /**
+     * Accessor for display class name from the related SchoolClass record.
+     */
+    public function getClassNameAttribute(): ?string
+    {
+        return $this->schoolClass?->name;
     }
 
     /**

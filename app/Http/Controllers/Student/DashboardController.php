@@ -112,14 +112,14 @@ class DashboardController extends BaseStudentController
         }
 
         // 5. Data statistik siswa untuk kartu analitik
-        $totalPickups = 18;
+        $totalPickups = 0;
         $missedPickups = 0;
-        $attendanceRate = 100;
-        $reviewCount = 13;
-        $pendingReviewCount = 5;
-        $reviewPercentage = 72;
-        $avgRating = '4.8';
-        $ratingPercentage = 96;
+        $attendanceRate = 0;
+        $reviewCount = null;
+        $pendingReviewCount = 0;
+        $reviewPercentage = 0;
+        $avgRating = null;
+        $ratingPercentage = 0;
 
         if ($student) {
             $totalPickupsCount = $student->pickups()
@@ -140,16 +140,19 @@ class DashboardController extends BaseStudentController
 
             $userReviewsCount = $student->reviews()->count();
 
+            $pendingReviewCount = max(0, $totalPickups - $userReviewsCount);
+
             if ($userReviewsCount > 0) {
                 $reviewCount = $userReviewsCount;
-                $pendingReviewCount = max(0, $totalPickups - $reviewCount);
-                $reviewPercentage = $totalPickups > 0 ? min(100, (int) round(($reviewCount / $totalPickups) * 100)) : 100;
+                $reviewPercentage = $totalPickups > 0
+                    ? min(100, (int) round(($reviewCount / $totalPickups) * 100))
+                    : 100;
 
                 $userAvg = $student->reviews()->avg('rating');
 
-                if ($userAvg) {
-                    $avgRating = number_format($userAvg, 1);
-                    $ratingPercentage = min(100, (int) round(($userAvg / 5) * 100));
+                if ($userAvg !== null) {
+                    $avgRating = number_format((float) $userAvg, 1);
+                    $ratingPercentage = min(100, (int) round(((float) $userAvg / 5) * 100));
                 }
             }
         }

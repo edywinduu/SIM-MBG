@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             SppgStaffSeeder::class,
 
             // 3. Entitas Tingkat 2 (bergantung pada schools, users, menus, allergens, sppg_units)
+            SchoolClassSeeder::class,
             StudentSeeder::class,
             MenuAllergenSeeder::class,
             MenuScheduleSeeder::class,

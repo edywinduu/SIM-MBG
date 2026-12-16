@@ -38,6 +38,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/demo', [AuthController::class, 'showDemo'])->name('demo');
 Route::post('/demo/login', [AuthController::class, 'demoLogin'])->name('demo.login');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/register/verify', [AuthController::class, 'verifyStudentIdentity'])->name('register.verify');
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 

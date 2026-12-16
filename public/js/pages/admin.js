@@ -400,8 +400,10 @@ function initStudentsPage() {
             document.getElementById('studentFormId').value = student.id;
             document.getElementById('studentFormNisn').value = student.nisn;
             document.getElementById('studentFormName').value = student.name;
+            const birthDateInput = document.getElementById('studentFormBirthDate');
+            if (birthDateInput) birthDateInput.value = student.birth_date || '';
             document.getElementById('studentFormSchool').value = student.school_id;
-            document.getElementById('studentFormClass').value = student.class_name;
+            filterStudentClassOptions(student.school_id, student.class_id);
             document.getElementById('studentFormMenuType').value = student.menu_type;
             document.getElementById('studentFormAllergies').value = student.allergies;
             document.getElementById('studentFormStatus').value = student.recipient_status;
@@ -428,18 +430,69 @@ function initStudentsPage() {
     });
   }
 
+  const studentSchoolSelect = document.getElementById('studentFormSchool');
+  const studentClassSelect = document.getElementById('studentFormClass');
+  const allClassOptions = studentClassSelect
+    ? Array.from(studentClassSelect.querySelectorAll('option[data-school-id]')).map((opt) => ({
+        id: opt.value,
+        schoolId: opt.dataset.schoolId,
+        name: opt.textContent,
+      }))
+    : [];
+
+  function filterStudentClassOptions(schoolId, selectedClassId = '') {
+    if (!studentClassSelect) return;
+
+    const targetSchoolId = String(schoolId || '');
+    const filtered = targetSchoolId
+      ? allClassOptions.filter((item) => String(item.schoolId) === targetSchoolId)
+      : [];
+
+    studentClassSelect.innerHTML = '';
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.disabled = true;
+    placeholder.selected = !selectedClassId;
+    placeholder.textContent = targetSchoolId
+      ? (filtered.length > 0 ? 'Pilih Kelas' : 'Belum ada kelas untuk sekolah ini')
+      : 'Pilih Sekolah Terlebih Dahulu';
+    studentClassSelect.appendChild(placeholder);
+
+    filtered.forEach((item) => {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.dataset.schoolId = item.schoolId;
+      opt.textContent = item.name;
+      if (String(selectedClassId) === String(item.id)) {
+        opt.selected = true;
+      }
+      studentClassSelect.appendChild(opt);
+    });
+  }
+
+  if (studentSchoolSelect && studentClassSelect) {
+    studentSchoolSelect.addEventListener('change', () => {
+      filterStudentClassOptions(studentSchoolSelect.value, '');
+    });
+    filterStudentClassOptions(studentSchoolSelect.value, '');
+  }
+
   if (modalForm) {
     modalForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const nisn = document.getElementById('studentFormNisn').value.trim();
       const name = document.getElementById('studentFormName').value.trim();
+      const birthDateEl = document.getElementById('studentFormBirthDate');
+      const birthDate = birthDateEl ? birthDateEl.value.trim() : '';
       const schoolId = Number(document.getElementById('studentFormSchool').value);
-      const studentClass = document.getElementById('studentFormClass').value.trim();
+      const classId = Number(document.getElementById('studentFormClass').value);
       const menuType = document.getElementById('studentFormMenuType').value;
       const allergies = document.getElementById('studentFormAllergies').value.trim();
       const status = document.getElementById('studentFormStatus').value;
 
-      if (!nisn || !name || !schoolId || !studentClass) {
+      const isEdit = Boolean(state.activeEditId);
+
+      if (!nisn || !name || (!isEdit && !birthDate) || !schoolId || !classId) {
         showToast('Mohon lengkapi seluruh field wajib!', 'error');
         return;
       }
@@ -447,14 +500,14 @@ function initStudentsPage() {
       const payload = {
         nisn,
         name,
+        birth_date: birthDate || null,
         school_id: schoolId,
-        class_name: studentClass,
+        class_id: classId,
         menu_type: menuType,
         allergies,
         recipient_status: status,
       };
 
-      const isEdit = Boolean(state.activeEditId);
       const url = isEdit ? `/admin/students/${state.activeEditId}` : '/admin/students';
       const method = isEdit ? 'PUT' : 'POST';
 

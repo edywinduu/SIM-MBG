@@ -1,7 +1,8 @@
 /**
  * SIM-MBG — Register Module (register.js)
- * Menangani alur pendaftaran berjenjang (multi-step) siswa
- * dan mengirimkan data akun ke backend/api/register.php
+ * Menangani alur klaim akun berjenjang (multi-step) siswa:
+ * Langkah 1: Verifikasi NISN & Tanggal Lahir ke server (/register/verify)
+ * Langkah 2: Lengkapi Akun Pengguna & Kata Sandi (/register)
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -17,16 +18,14 @@ function initRegisterModule() {
   const btnRegisterSubmit = document.querySelector('#btnRegisterSubmit');
   const stepPill1 = document.querySelector('#stepPill1');
   const stepPill2 = document.querySelector('#stepPill2');
-  const registerTitle = document.querySelector('#registerTitle');
   const registerSubtitle = document.querySelector('#registerSubtitle');
   const registerAlert = document.querySelector('#registerAlert');
   const regAlertText = document.querySelector('#regAlertText');
   const regAlertIcon = document.querySelector('#regAlertIcon');
 
-  // Input Data Sekolah (Langkah 1)
-  const regSchool = document.querySelector('#regSchool');
-  const regNis = document.querySelector('#regNis');
-  const regClass = document.querySelector('#regClass');
+  // Input Verifikasi Identitas (Langkah 1)
+  const regNisn = document.querySelector('#regNisn');
+  const regBirthDate = document.querySelector('#regBirthDate');
 
   // Input Data Akun (Langkah 2)
   const regUsername = document.querySelector('#regUsername');
@@ -39,28 +38,9 @@ function initRegisterModule() {
   const regEyeIcon2 = document.querySelector('#regEyeIcon2');
   const showRegPasswordCheck = document.querySelector('#showRegPasswordCheck');
 
-  const STORAGE_KEY_AUTH = 'sim_mbg_auth';
   const STORAGE_KEY_REMEMBER = 'sim_mbg_remembered_user';
+  const STEP_1_FIELDS = ['nisn', 'birth_date'];
 
-  // Opsi kelas dinamis berdasarkan jenjang sekolah
-  const classOptionsByLevel = {
-    'SD': [
-      'Kelas 1', 'Kelas 2', 'Kelas 3', 'Kelas 4', 'Kelas 5', 'Kelas 6'
-    ],
-    'SMP': [
-      'Kelas 7 (VII A)', 'Kelas 7 (VII B)', 'Kelas 8 (VIII A)', 'Kelas 8 (VIII B)', 'Kelas 9 (IX A)', 'Kelas 9 (IX B)'
-    ],
-    'SMA': [
-      'Kelas 10 (X MIPA 1)', 'Kelas 10 (X IPS 1)', 'Kelas 11 (XI IPA 1)', 'Kelas 11 (XI IPS 1)', 'Kelas 12 (XII IPA 1)', 'Kelas 12 (XII IPS 1)'
-    ]
-  };
-
-  // Event listener perubahan pilihan sekolah
-  if (regSchool && regClass) {
-    regSchool.addEventListener('change', updateClassDropdown);
-  }
-
-  // Navigasi langkah stepper
   if (btnNextStep) {
     btnNextStep.addEventListener('click', handleGoToStep2);
   }
@@ -69,81 +49,62 @@ function initRegisterModule() {
     btnPrevStep.addEventListener('click', handleGoBackToStep1);
   }
 
-  // Inisialisasi toggle visibilitas kata sandi
   initPasswordToggles();
 
-  // Inisialisasi pengiriman formulir pendaftaran
   if (registerForm) {
     registerForm.addEventListener('submit', handleRegisterSubmit);
   }
 
   /**
-   * Menyesuaikan opsi dropdown kelas sesuai jenjang sekolah yang dipilih
+   * Verifikasi NISN & Tanggal Lahir ke server sebelum lanjut ke Langkah 2
    */
-  function updateClassDropdown() {
-    const selectedOption = regSchool.options[regSchool.selectedIndex];
-    const level = selectedOption ? selectedOption.getAttribute('data-level') : '';
-
-    if (!level || !classOptionsByLevel[level]) return;
-
-    const classes = classOptionsByLevel[level];
-    regClass.innerHTML = `<option value="" disabled selected>-- Pilih Kelas untuk ${level} --</option>`;
-
-    classes.forEach((cls) => {
-      const opt = document.createElement('option');
-      opt.value = cls;
-      opt.textContent = cls;
-      regClass.appendChild(opt);
-    });
-
-    if (classes.length > 0) {
-      regClass.selectedIndex = level === 'SMA' ? 3 : 1;
-    }
-  }
-
-  /**
-   * Validasi Langkah 1 dan transisi ke Langkah 2
-   */
-  function handleGoToStep2() {
+  async function handleGoToStep2() {
     hideAlert();
 
-    const schoolVal = regSchool ? regSchool.value.trim() : '';
-    const nisVal = regNis ? regNis.value.trim() : '';
-    const classVal = regClass ? regClass.value.trim() : '';
-
-    if (!schoolVal) {
-      showAlert('error', 'Silakan pilih Asal Sekolah (SD, SMP, atau SMA) terlebih dahulu.');
-      regSchool.focus();
+    if (!validateStep1()) {
       return;
     }
 
-    if (!nisVal) {
-      showAlert('error', 'Silakan isi Nomor Induk Siswa (NIS).');
-      regNis.focus();
-      return;
-    }
+    const nisnVal = regNisn ? regNisn.value.trim() : '';
+    const birthDateVal = regBirthDate ? regBirthDate.value.trim() : '';
+    const verifyEndpoint = registerForm?.dataset.verifyUrl || '/register/verify';
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-    if (!classVal) {
-      showAlert('error', 'Silakan pilih Kelas dari dropdown.');
-      regClass.focus();
-      return;
-    }
+    setVerifyLoadingState(true);
 
-    // Pindah tampilan kontainer
-    step1Container.style.display = 'none';
-    step2Container.style.display = 'block';
+    try {
+      const response = await fetch(verifyEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {})
+        },
+        body: JSON.stringify({
+          nisn: nisnVal,
+          birth_date: birthDateVal
+        })
+      });
 
-    // Perbarui stepper pill
-    stepPill1.classList.remove('active');
-    stepPill1.classList.add('done');
-    stepPill2.classList.add('active');
+      const data = await response.json();
 
-    if (registerSubtitle) {
-      registerSubtitle.textContent = 'Langkah 2 dari 2: Lengkapi Akun Pengguna & Kata Sandi';
-    }
-
-    if (regUsername) {
-      regUsername.focus();
+      if (response.ok && data.status === 'success') {
+        showStep(2);
+        if (data.message) {
+          showAlert('success', data.message);
+        }
+        if (regUsername) {
+          regUsername.focus();
+        }
+      } else {
+        const errorMessage = extractErrorMessage(data, 'NISN atau tanggal lahir tidak cocok dengan data siswa.');
+        showAlert('error', errorMessage);
+      }
+    } catch (networkError) {
+      console.error('Verify fetch error:', networkError);
+      showAlert('error', 'Gagal terhubung ke server. Periksa koneksi Anda.');
+    } finally {
+      setVerifyLoadingState(false);
     }
   }
 
@@ -152,17 +113,75 @@ function initRegisterModule() {
    */
   function handleGoBackToStep1() {
     hideAlert();
+    showStep(1);
+  }
 
-    step2Container.style.display = 'none';
-    step1Container.style.display = 'block';
+  /**
+   * Menampilkan kontainer langkah 1 atau 2 beserta status stepper pill
+   */
+  function showStep(stepNumber) {
+    if (!step1Container || !step2Container) return;
 
-    stepPill1.classList.add('active');
-    stepPill1.classList.remove('done');
-    stepPill2.classList.remove('active');
+    if (stepNumber === 2) {
+      step1Container.style.display = 'none';
+      step2Container.style.display = 'block';
 
-    if (registerSubtitle) {
-      registerSubtitle.textContent = 'Langkah 1 dari 2: Verifikasi Identitas Sekolah Siswa';
+      if (stepPill1) {
+        stepPill1.classList.remove('active');
+        stepPill1.classList.add('done');
+      }
+      if (stepPill2) {
+        stepPill2.classList.add('active');
+      }
+      if (registerSubtitle) {
+        registerSubtitle.textContent = 'Langkah 2 dari 2: Lengkapi Akun Pengguna & Kata Sandi';
+      }
+    } else {
+      step2Container.style.display = 'none';
+      step1Container.style.display = 'block';
+
+      if (stepPill1) {
+        stepPill1.classList.add('active');
+        stepPill1.classList.remove('done');
+      }
+      if (stepPill2) {
+        stepPill2.classList.remove('active');
+      }
+      if (registerSubtitle) {
+        registerSubtitle.textContent = 'Langkah 1 dari 2: Verifikasi Identitas Sekolah Siswa';
+      }
     }
+  }
+
+  /**
+   * Validasi input pada Langkah 1 (NISN & Tanggal Lahir)
+   */
+  function validateStep1() {
+    const nisnVal = regNisn ? regNisn.value.trim() : '';
+    const birthDateVal = regBirthDate ? regBirthDate.value.trim() : '';
+
+    if (!nisnVal) {
+      showStep(1);
+      showAlert('error', 'Silakan isi Nomor Induk Siswa Nasional (NISN).');
+      if (regNisn) regNisn.focus();
+      return false;
+    }
+
+    if (!/^[0-9]{1,12}$/.test(nisnVal)) {
+      showStep(1);
+      showAlert('error', 'NISN harus berupa angka dan maksimal 12 digit.');
+      if (regNisn) regNisn.focus();
+      return false;
+    }
+
+    if (!birthDateVal) {
+      showStep(1);
+      showAlert('error', 'Silakan isi Tanggal Lahir untuk verifikasi identitas.');
+      if (regBirthDate) regBirthDate.focus();
+      return false;
+    }
+
+    return true;
   }
 
   /**
@@ -201,45 +220,31 @@ function initRegisterModule() {
   }
 
   /**
-   * Mengirimkan data registrasi ke backend/api/register.php via method POST
+   * Mengirimkan data klaim akun ke backend Laravel via Fetch API (POST)
    */
   async function handleRegisterSubmit(e) {
     e.preventDefault();
     hideAlert();
 
-    const schoolVal = regSchool ? regSchool.value.trim() : '';
-    const nisVal = regNis ? regNis.value.trim() : '';
-    const classVal = regClass ? regClass.value.trim() : '';
+    if (!validateStep1()) {
+      return;
+    }
+
+    const nisnVal = regNisn ? regNisn.value.trim() : '';
+    const birthDateVal = regBirthDate ? regBirthDate.value.trim() : '';
     const usernameVal = regUsername ? regUsername.value.trim() : '';
     const emailVal = regEmail ? regEmail.value.trim() : '';
     const passVal = regPassword ? regPassword.value : '';
     const confirmVal = regConfirmPassword ? regConfirmPassword.value : '';
 
-    // Validasi field Langkah 1
-    if (!schoolVal) {
-      showAlert('error', 'Silakan pilih Asal Sekolah terlebih dahulu.');
-      handleGoBackToStep1();
-      if (regSchool) regSchool.focus();
-      return;
-    }
-
-    if (!nisVal) {
-      showAlert('error', 'Nomor Induk Siswa (NIS) wajib diisi.');
-      handleGoBackToStep1();
-      if (regNis) regNis.focus();
-      return;
-    }
-
-    if (!classVal) {
-      showAlert('error', 'Kelas wajib dipilih.');
-      handleGoBackToStep1();
-      if (regClass) regClass.focus();
-      return;
-    }
-
-    // Validasi field Langkah 2
     if (!usernameVal) {
       showAlert('error', 'Nama Pengguna (username) wajib diisi.');
+      if (regUsername) regUsername.focus();
+      return;
+    }
+
+    if (usernameVal.length < 3) {
+      showAlert('error', 'Nama Pengguna minimal 3 karakter.');
       if (regUsername) regUsername.focus();
       return;
     }
@@ -268,21 +273,18 @@ function initRegisterModule() {
       return;
     }
 
-    // Set status tombol loading
     setLoadingState(true);
 
-    // Ambil endpoint dari form action atau fallback ke /register
     const endpoint = registerForm.getAttribute('action') || registerForm.action || '/register';
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
     const payload = {
-      school: schoolVal,
-      nis: nisVal,
-      class: classVal,
+      nisn: nisnVal,
+      birth_date: birthDateVal,
       username: usernameVal,
       email: emailVal,
       password: passVal,
-      confirmPassword: confirmVal
+      password_confirmation: confirmVal
     };
 
     try {
@@ -296,102 +298,73 @@ function initRegisterModule() {
         body: JSON.stringify(payload)
       });
 
-      const contentType = response.headers.get('content-type') || '';
-      let data = null;
+      const data = await response.json();
 
-      if (contentType.includes('application/json')) {
-        data = await response.json();
-      } else {
-        const textResponse = await response.text();
+      if (response.ok && data.status === 'success') {
         try {
-          data = JSON.parse(textResponse);
-        } catch (_) {
-          data = { message: textResponse };
+          localStorage.setItem(STORAGE_KEY_REMEMBER, usernameVal);
+        } catch (err) {
+          console.warn('Gagal menyimpan username di localStorage:', err);
         }
-      }
 
-      if (response.ok && data && data.status === 'success') {
-        handleRegisterSuccess(data, usernameVal);
+        const displayName = data.data?.full_name || usernameVal;
+        showAlert('success', data.message || `Klaim akun berhasil! Selamat datang, ${displayName}. Mengalihkan...`);
+
+        const redirectUrl = data.redirect_url || data.redirect || '/student/dashboard';
+        setTimeout(() => {
+          window.location.href = redirectUrl;
+        }, 500);
       } else {
-        let errorMessage = (data && (data.message || data.error))
-          ? (data.message || data.error)
-          : 'Pendaftaran gagal. Silakan periksa kembali data Anda.';
-        if (data && data.errors) {
+        const errorMessage = extractErrorMessage(data, 'Pendaftaran gagal. Silakan periksa kembali data Anda.');
+        if (data.errors) {
           const firstErrorKey = Object.keys(data.errors)[0];
-          if (firstErrorKey && data.errors[firstErrorKey].length > 0) {
-            errorMessage = data.errors[firstErrorKey][0];
+          if (firstErrorKey && STEP_1_FIELDS.includes(firstErrorKey)) {
+            showStep(1);
           }
         }
         showAlert('error', errorMessage);
         setLoadingState(false);
       }
     } catch (networkError) {
-      console.error('Fetch error:', networkError);
+      console.error('Register fetch error:', networkError);
       showAlert('error', 'Gagal terhubung ke server. Periksa koneksi Anda.');
       setLoadingState(false);
     }
   }
 
   /**
-   * Menangani respon berhasil registrasi dan redirect ke dashboard
+   * Mengekstrak pesan error pertama dari respons JSON Laravel
    */
-  function handleRegisterSuccess(responseData, usernameVal) {
-    const userData = responseData.data || {
-      username: usernameVal,
-      role: 'siswa'
-    };
-
-    const sessionPayload = {
-      id: userData.id || null,
-      student_id: userData.student_id || null,
-      username: userData.username || usernameVal,
-      full_name: userData.full_name || usernameVal,
-      school: userData.school || (regSchool ? regSchool.value : ''),
-      nis: userData.nis || (regNis ? regNis.value : ''),
-      class: userData.class || (regClass ? regClass.value : ''),
-      email: userData.email || (regEmail ? regEmail.value : ''),
-      role: 'siswa',
-      isLoggedIn: true,
-      registeredAt: new Date().toISOString()
-    };
-
-    try {
-      sessionStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(sessionPayload));
-      localStorage.setItem(STORAGE_KEY_REMEMBER, usernameVal);
-    } catch (err) {
-      console.warn('Gagal menyimpan sesi registrasi:', err);
+  function extractErrorMessage(data, fallbackMessage) {
+    if (data && data.errors) {
+      const firstErrorKey = Object.keys(data.errors)[0];
+      if (firstErrorKey && data.errors[firstErrorKey].length > 0) {
+        return data.errors[firstErrorKey][0];
+      }
     }
 
-    const displayName = userData.full_name || userData.username || usernameVal;
-    showAlert('success', `Pendaftaran berhasil! Selamat datang, ${displayName}. Mengalihkan ke Dashboard...`);
-
-    const redirectUrl = responseData.redirect_url || responseData.redirect || '/student/dashboard';
-    setTimeout(() => {
-      window.location.href = redirectUrl;
-    }, 500);
+    return (data && data.message) ? data.message : fallbackMessage;
   }
 
   /**
-   * Fallback simulasi jika backend belum terhubung/offline
+   * Mengatur indikator loading pada tombol verifikasi Langkah 1
    */
-  function handleFallbackOfflineRegister(payload) {
-    const mockData = {
-      status: 'success',
-      message: 'Pendaftaran berhasil (Mode Simulasi Frontend).',
-      role: 'siswa',
-      data: {
-        id: 99,
-        student_id: 99,
-        username: payload.username,
-        full_name: payload.username,
-        school: payload.school,
-        nis: payload.nis,
-        class: payload.class,
-        email: payload.email,
-        role: 'siswa'
+  function setVerifyLoadingState(isLoading) {
+    if (!btnNextStep) return;
+
+    if (isLoading) {
+      btnNextStep.disabled = true;
+      btnNextStep.dataset.originalHtml = btnNextStep.innerHTML;
+      btnNextStep.innerHTML = `
+        <span class="material-symbols-outlined" style="animation: spin 1s linear infinite; font-size: 20px;">sync</span>
+        <span>Memverifikasi...</span>
+      `;
+    } else {
+      btnNextStep.disabled = false;
+      if (btnNextStep.dataset.originalHtml) {
+        btnNextStep.innerHTML = btnNextStep.dataset.originalHtml;
       }
-    };
-    handleRegisterSuccess(mockData, payload.username);
+    }
   }
 
   /**
