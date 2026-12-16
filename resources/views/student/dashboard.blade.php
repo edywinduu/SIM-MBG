@@ -284,7 +284,7 @@
 
                     <div class="kpi-main-metric">
                         <div class="kpi-stat-info">
-                            <h3>{{ $reviewCount }} Kali</h3>
+                            <h3>{{ $reviewCount !== null ? $reviewCount.' Kali' : '—' }}</h3>
                             <p>Ulasan Menu Diserahkan</p>
                         </div>
                     </div>
@@ -298,7 +298,7 @@
                     <div class="kpi-meta-details">
                         <div class="kpi-detail-item">
                             <span class="detail-label">Sudah Diulas:</span>
-                            <span class="detail-value">{{ $reviewCount }} Menu</span>
+                            <span class="detail-value">{{ $reviewCount !== null ? $reviewCount.' Menu' : '—' }}</span>
                         </div>
                         <div class="kpi-detail-item">
                             <span class="detail-label">Belum Diulas:</span>
@@ -315,13 +315,13 @@
                         </div>
                         <span class="kpi-top-badge badge-warning">
                             <span class="material-symbols-outlined" style="font-size: 14px; color: #F59E0B;">hotel_class</span>
-                            <span>Bintang {{ $avgRating }}</span>
+                            <span>{{ $avgRating !== null ? 'Bintang '.$avgRating : 'Belum Ada Ulasan' }}</span>
                         </span>
                     </div>
 
                     <div class="kpi-main-metric">
                         <div class="kpi-stat-info">
-                            <h3>{{ $avgRating }} <span class="kpi-sub-scale">/ 5.0</span></h3>
+                            <h3>{{ $avgRating !== null ? $avgRating.' ' : '— ' }}<span class="kpi-sub-scale">/ 5.0</span></h3>
                             <p>Rata-rata Kepuasan Rasa</p>
                         </div>
                     </div>
