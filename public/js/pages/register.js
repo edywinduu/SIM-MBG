@@ -271,11 +271,9 @@ function initRegisterModule() {
     // Set status tombol loading
     setLoadingState(true);
 
-    // Ambil endpoint dari form action atau fallback ke backend/api/register.php
-    let endpoint = registerForm.getAttribute('action') || '../../../backend/api/register.php';
-    if (!endpoint.includes('format=json')) {
-      endpoint += (endpoint.includes('?') ? '&' : '?') + 'format=json';
-    }
+    // Ambil endpoint dari form action atau fallback ke /register
+    const endpoint = registerForm.getAttribute('action') || registerForm.action || '/register';
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
     const payload = {
       school: schoolVal,
@@ -292,7 +290,8 @@ function initRegisterModule() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Accept': 'application/json'
+          'Accept': 'application/json',
+          ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {})
         },
         body: JSON.stringify(payload)
       });
@@ -314,16 +313,22 @@ function initRegisterModule() {
       if (response.ok && data && data.status === 'success') {
         handleRegisterSuccess(data, usernameVal);
       } else {
-        const errorMessage = (data && (data.message || data.error))
+        let errorMessage = (data && (data.message || data.error))
           ? (data.message || data.error)
           : 'Pendaftaran gagal. Silakan periksa kembali data Anda.';
+        if (data && data.errors) {
+          const firstErrorKey = Object.keys(data.errors)[0];
+          if (firstErrorKey && data.errors[firstErrorKey].length > 0) {
+            errorMessage = data.errors[firstErrorKey][0];
+          }
+        }
         showAlert('error', errorMessage);
         setLoadingState(false);
       }
     } catch (networkError) {
-      console.warn('Gagal terhubung ke backend/api/register.php:', networkError);
-      // Fallback simulasi jika backend belum aktif
-      handleFallbackOfflineRegister(payload);
+      console.error('Fetch error:', networkError);
+      showAlert('error', 'Gagal terhubung ke server. Periksa koneksi Anda.');
+      setLoadingState(false);
     }
   }
 
@@ -360,8 +365,9 @@ function initRegisterModule() {
     const displayName = userData.full_name || userData.username || usernameVal;
     showAlert('success', `Pendaftaran berhasil! Selamat datang, ${displayName}. Mengalihkan ke Dashboard...`);
 
+    const redirectUrl = responseData.redirect_url || responseData.redirect || '/student/dashboard';
     setTimeout(() => {
-      window.location.href = '../siswa/dashboard.html';
+      window.location.href = redirectUrl;
     }, 500);
   }
 

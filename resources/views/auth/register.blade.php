@@ -74,7 +74,7 @@
                 </div>
 
                 
-                <form action="../../../backend/api/register.php" id="multiStepRegisterForm" class="auth-form" novalidate method="post">
+                <form action="{{ route('register') }}" id="multiStepRegisterForm" class="auth-form" novalidate method="post">
                     @csrf
                     
                     
@@ -86,9 +86,13 @@
                                 <span class="material-symbols-outlined input-icon" aria-hidden="true">school</span>
                                 <select id="regSchool" name="school" class="form-select" required>
                                     <option value="" disabled selected>-- Pilih Asal Sekolah --</option>
-                                    <option value="SD Negeri 1 Denpasar" data-level="SD">SD Negeri 1 Denpasar (Jenjang SD)</option>
-                                    <option value="SMP Negeri 1 Denpasar" data-level="SMP">SMP Negeri 1 Denpasar (Jenjang SMP)</option>
-                                    <option value="SMA Negeri 1 Denpasar" data-level="SMA">SMA Negeri 1 Denpasar (Jenjang SMA)</option>
+                                    @forelse ($schools ?? [] as $school)
+                                        <option value="{{ $school->name }}" data-level="{{ $school->education_level }}">{{ $school->name }} (Jenjang {{ $school->education_level }})</option>
+                                    @empty
+                                        <option value="SD Negeri 1 Denpasar" data-level="SD">SD Negeri 1 Denpasar (Jenjang SD)</option>
+                                        <option value="SMP Negeri 1 Denpasar" data-level="SMP">SMP Negeri 1 Denpasar (Jenjang SMP)</option>
+                                        <option value="SMA Negeri 1 Denpasar" data-level="SMA">SMA Negeri 1 Denpasar (Jenjang SMA)</option>
+                                    @endforelse
                                 </select>
                                 <span class="material-symbols-outlined select-arrow-icon" aria-hidden="true">expand_more</span>
                             </div>
