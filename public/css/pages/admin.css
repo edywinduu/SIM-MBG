@@ -964,6 +964,74 @@
   color: var(--color-white);
 }
 
+.school-badges-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.school-classes-subtitle {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+  margin-bottom: var(--space-16);
+}
+
+.school-class-add-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: var(--space-16);
+}
+
+.school-class-add-form .form-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.school-classes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.school-class-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-soft);
+}
+
+.school-class-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.school-class-name {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.school-classes-empty {
+  text-align: center;
+  padding: 20px 12px;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
 @media (max-width: 1024px) {
   .kpi-grid {
     grid-template-columns: repeat(2, 1fr);

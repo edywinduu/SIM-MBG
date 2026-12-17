@@ -10,6 +10,7 @@ use App\Models\StudentAllergy;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Throwable;
@@ -215,6 +216,51 @@ class MenuController extends BaseSppgController
             'status' => 'success',
             'message' => "Menu {$menu->name} berhasil diperbarui.",
             'menu' => $this->formatMenu($menu->fresh(['allergens']), max(0, $menu->id - 1), $isActiveOnDate, $targetDate, $isDefaultOnDate),
+        ]);
+    }
+
+    /**
+     * Menghapus paket menu beserta relasi jadwal/pilihan/ulasan dan file gambarnya di storage.
+     */
+    public function destroy(int $id): JsonResponse
+    {
+        $menu = Menu::find($id);
+        if (! $menu) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data menu tidak ditemukan.',
+            ], 404);
+        }
+
+        $menuName = $menu->name;
+        $menuImage = $menu->image;
+        $sppgId = $this->getSppgId();
+
+        DB::transaction(function () use ($menu): void {
+            $menu->reviews()->delete();
+            $menu->selections()->delete();
+            $menu->schedules()->delete();
+            $menu->allergens()->detach();
+            $menu->delete();
+        });
+
+        if (is_string($menuImage) && str_starts_with($menuImage, 'menus/')) {
+            Storage::disk('public')->delete($menuImage);
+        }
+
+        if (SppgUnit::whereKey($sppgId)->exists()) {
+            ActivityLog::create([
+                'sppg_id' => $sppgId,
+                'title' => "Menu dihapus • {$menuName}",
+                'description' => 'Paket menu dihapus oleh petugas SPPG.',
+                'status' => 'Pemeliharaan',
+                'created_at' => now(),
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Menu {$menuName} berhasil dihapus.",
         ]);
     }
 

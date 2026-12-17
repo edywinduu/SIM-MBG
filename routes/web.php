@@ -61,6 +61,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/schools/{id}', [AdminSchoolController::class, 'show'])->name('schools.show');
         Route::put('/schools/{id}', [AdminSchoolController::class, 'update'])->name('schools.update');
         Route::delete('/schools/{id}', [AdminSchoolController::class, 'destroy'])->name('schools.destroy');
+        Route::get('/schools/{id}/classes', [AdminSchoolController::class, 'classes'])->name('schools.classes.index');
+        Route::post('/schools/{id}/classes', [AdminSchoolController::class, 'storeClass'])->name('schools.classes.store');
+        Route::delete('/schools/{id}/classes/{classId}', [AdminSchoolController::class, 'destroyClass'])->name('schools.classes.destroy');
 
         Route::get('/sppg', [AdminSppgController::class, 'index'])->name('sppg');
         Route::post('/sppg', [AdminSppgController::class, 'store'])->name('sppg.store');
@@ -95,6 +98,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/menu', [SppgMenuController::class, 'index'])->name('menu');
         Route::post('/menu', [SppgMenuController::class, 'store'])->name('menu.store');
         Route::put('/menu/{id}', [SppgMenuController::class, 'update'])->name('menu.update');
+        Route::delete('/menu/{id}', [SppgMenuController::class, 'destroy'])->name('menu.destroy');
         Route::post('/menu/{id}/toggle', [SppgMenuController::class, 'toggle'])->name('menu.toggle');
         Route::post('/menu/{id}/default', [SppgMenuController::class, 'setDefault'])->name('menu.default');
 

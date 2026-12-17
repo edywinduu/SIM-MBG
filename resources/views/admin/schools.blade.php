@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/global.css') }}">
     <link rel="stylesheet" href="{{ asset('css/components.css') }}">
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pages/admin.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pages/admin.css') }}?v={{ filemtime(public_path('css/pages/admin.css')) }}">
 </head>
 <body class="admin-body" id="adminSchoolsPage">
     
@@ -190,7 +190,7 @@
                                 <th class="col-no">NO</th>
                                 <th>NAMA SEKOLAH</th>
                                 <th>KABUPATEN-KOTA</th>
-                                <th>JUMLAH SISWA</th>
+                                <th>SISWA &amp; KELAS</th>
                                 <th>SPPG MITRA</th>
                                 <th>STATUS</th>
                                 <th class="col-actions">AKSI</th>
@@ -221,7 +221,10 @@
                                         <div class="cell-sub">Kec. {{ $sch->district }}</div>
                                     </td>
                                     <td>
-                                        <span class="badge badge-primary">{{ number_format($sch->students_count, 0, ',', '.') }} Siswa</span>
+                                        <div class="school-badges-stack">
+                                            <span class="badge badge-primary">{{ number_format($sch->students_count, 0, ',', '.') }} Siswa</span>
+                                            <span class="badge badge-secondary school-classes-badge" data-school-classes-count="{{ $sch->id }}">{{ number_format($sch->classes_count ?? 0, 0, ',', '.') }} Kelas</span>
+                                        </div>
                                     </td>
                                     <td>
                                         <div class="cell-title" style="font-size: 13px;">{{ $sch->sppgUnit?->name ?? 'Belum Ditugaskan' }}</div>
@@ -229,6 +232,9 @@
                                     <td><span class="badge-status {{ $statusClass }}">{{ $statusLabel }}</span></td>
                                     <td class="col-actions">
                                         <div class="btn-action-group">
+                                            <button type="button" class="btn-icon-action" data-classes-id="{{ $sch->id }}" data-school-name="{{ $sch->name }}" title="Kelola Kelas">
+                                                <span class="material-symbols-outlined" style="font-size: 18px;">meeting_room</span>
+                                            </button>
                                             <button type="button" class="btn-icon-action" data-edit-id="{{ $sch->id }}" title="Edit Sekolah">
                                                 <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
                                             </button>
@@ -404,6 +410,31 @@
         </div>
     </div>
 
+    <div class="admin-modal-overlay" id="modalSchoolClasses" role="dialog" aria-modal="true" aria-labelledby="modalSchoolClassesTitle">
+        <div class="admin-modal" style="max-width: 540px;">
+            <div class="admin-modal-header">
+                <h3 class="admin-modal-title" id="modalSchoolClassesTitle">Kelola Kelas Sekolah</h3>
+                <button type="button" class="btn-close-modal" onclick="closeModal('modalSchoolClasses')" aria-label="Tutup">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="admin-modal-body">
+                <p class="school-classes-subtitle" id="schoolClassesSubtitle">-</p>
+                <form id="schoolClassForm" class="school-class-add-form" novalidate>
+                    <input type="text" id="schoolClassNameInput" class="form-control" maxlength="50" required placeholder="Nama kelas baru (contoh: X IPA 2)" aria-label="Nama Kelas Baru">
+                    <button type="submit" class="btn btn-primary btn-sm" id="btnAddSchoolClass">
+                        <span class="material-symbols-outlined" style="font-size: 18px;">add</span>
+                        <span>Tambah</span>
+                    </button>
+                </form>
+                <ul class="school-classes-list" id="schoolClassesList"></ul>
+            </div>
+            <div class="admin-modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modalSchoolClasses')">Tutup</button>
+            </div>
+        </div>
+    </div>
+
     
 <footer class="main-footer">
     <div class="admin-container">
@@ -421,6 +452,6 @@
 </footer>
 
     
-    <script src="{{ asset('js/pages/admin.js') }}"></script>
+    <script src="{{ asset('js/pages/admin.js') }}?v={{ filemtime(public_path('js/pages/admin.js')) }}"></script>
 </body>
 </html>

@@ -205,6 +205,6 @@
         window.STUDENT_HISTORY_DATA = @json($historyData);
     </script>
     <script src="{{ asset('js/main.js') }}"></script>
-    <script src="{{ asset('js/pages/siswa.js') }}"></script>
+    <script src="{{ asset('js/pages/siswa.js') }}?v={{ filemtime(public_path('js/pages/siswa.js')) }}"></script>
 </body>
 </html>

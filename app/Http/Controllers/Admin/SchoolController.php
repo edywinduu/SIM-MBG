@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\SppgUnit;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ class SchoolController extends BaseAdminController
         $regencyFilter = trim((string) $request->input('regency', ''));
         $statusFilter = trim((string) $request->input('status', ''));
 
-        $query = School::with('sppgUnit')->withCount('students');
+        $query = School::with('sppgUnit')->withCount(['students', 'classes']);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search): void {
@@ -118,6 +119,8 @@ class SchoolController extends BaseAdminController
                 'status' => $status,
             ]);
 
+            $this->seedDefaultClasses($school);
+
             $school->load('sppgUnit');
             $this->recordActivity(
                 $school->sppg_id,
@@ -133,7 +136,7 @@ class SchoolController extends BaseAdminController
             return response()->json([
                 'success' => true,
                 'message' => "Sekolah \"{$school->name}\" berhasil didaftarkan!",
-                'data' => $school->load('sppgUnit')->loadCount('students'),
+                'data' => $school->load('sppgUnit')->loadCount(['students', 'classes']),
             ], 201);
         }
 
@@ -145,7 +148,7 @@ class SchoolController extends BaseAdminController
      */
     public function show(int $id): JsonResponse
     {
-        $school = School::with('sppgUnit')->withCount('students')->findOrFail($id);
+        $school = School::with('sppgUnit')->withCount(['students', 'classes'])->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -210,7 +213,7 @@ class SchoolController extends BaseAdminController
             return response()->json([
                 'success' => true,
                 'message' => "Sekolah \"{$school->name}\" berhasil diperbarui!",
-                'data' => $school->fresh(['sppgUnit'])->loadCount('students'),
+                'data' => $school->fresh(['sppgUnit'])->loadCount(['students', 'classes']),
             ]);
         }
 
@@ -269,6 +272,133 @@ class SchoolController extends BaseAdminController
         }
 
         return redirect()->route('admin.schools')->with('success', "Data sekolah \"{$schoolName}\" berhasil dihapus!");
+    }
+
+    /**
+     * Menampilkan daftar kelas milik sekolah tertentu beserta jumlah siswanya.
+     */
+    public function classes(int $id): JsonResponse
+    {
+        $school = School::findOrFail($id);
+
+        $classes = $school->classes()
+            ->withCount('students')
+            ->orderBy('name')
+            ->get(['id', 'school_id', 'name']);
+
+        return response()->json([
+            'success' => true,
+            'school' => [
+                'id' => $school->id,
+                'name' => $school->name,
+                'education_level' => $school->education_level,
+            ],
+            'classes' => $classes,
+        ]);
+    }
+
+    /**
+     * Menambahkan kelas baru ke sekolah tertentu.
+     */
+    public function storeClass(Request $request, int $id): JsonResponse
+    {
+        $school = School::findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('classes', 'name')->where('school_id', $school->id),
+            ],
+        ], [
+            'name.required' => 'Nama kelas wajib diisi.',
+            'name.max' => 'Nama kelas maksimal 50 karakter.',
+            'name.unique' => 'Nama kelas tersebut sudah ada di sekolah ini.',
+        ]);
+
+        $className = trim($validated['name']);
+
+        $schoolClass = DB::transaction(function () use ($school, $className): SchoolClass {
+            $schoolClass = $school->classes()->create([
+                'name' => $className,
+            ]);
+
+            $this->recordActivity(
+                $school->sppg_id,
+                'Kelas Baru Ditambahkan',
+                "Kelas {$className} ditambahkan ke {$school->name}.",
+                'Terverifikasi'
+            );
+
+            return $schoolClass;
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "Kelas \"{$className}\" berhasil ditambahkan ke {$school->name}!",
+            'data' => [
+                'id' => $schoolClass->id,
+                'school_id' => $schoolClass->school_id,
+                'name' => $schoolClass->name,
+                'students_count' => 0,
+            ],
+            'classes_count' => $school->classes()->count(),
+        ], 201);
+    }
+
+    /**
+     * Menghapus kelas dari sekolah apabila belum memiliki siswa tertaut.
+     */
+    public function destroyClass(int $id, int $classId): JsonResponse
+    {
+        $school = School::findOrFail($id);
+        $schoolClass = $school->classes()->withCount('students')->findOrFail($classId);
+
+        if ($schoolClass->students_count > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => "Kelas \"{$schoolClass->name}\" tidak dapat dihapus karena masih memiliki {$schoolClass->students_count} siswa tertaut.",
+            ], 422);
+        }
+
+        $className = $schoolClass->name;
+
+        DB::transaction(function () use ($school, $schoolClass, $className): void {
+            $schoolClass->delete();
+            $this->recordActivity(
+                $school->sppg_id,
+                'Kelas Dihapus',
+                "Kelas {$className} dihapus dari {$school->name}.",
+                'Pemeliharaan'
+            );
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "Kelas \"{$className}\" berhasil dihapus!",
+            'classes_count' => $school->classes()->count(),
+        ]);
+    }
+
+    /**
+     * Membuat daftar kelas default sesuai jenjang pendidikan saat sekolah baru didaftarkan.
+     */
+    private function seedDefaultClasses(School $school): void
+    {
+        $classesByLevel = [
+            'SD' => ['Kelas 1', 'Kelas 2', 'Kelas 3', 'Kelas 4', 'Kelas 5', 'Kelas 6'],
+            'SMP' => ['VII A', 'VII B', 'VII C', 'VIII A', 'VIII B', 'VIII C', 'IX A', 'IX B', 'IX C'],
+            'SMA' => ['X IPA 1', 'X IPS 1', 'XI IPA 1', 'XI IPS 1', 'XII IPA 1', 'XII IPS 1'],
+            'SMK' => ['X RPL 1', 'X TKJ 1', 'XI RPL 1', 'XI TKJ 1', 'XII RPL 1', 'XII TKJ 1'],
+        ];
+
+        $level = strtoupper((string) $school->education_level);
+        $defaults = $classesByLevel[$level] ?? ['Umum'];
+
+        foreach ($defaults as $name) {
+            $school->classes()->firstOrCreate(['name' => $name]);
+        }
     }
 
     /**

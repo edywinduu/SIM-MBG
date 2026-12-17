@@ -469,6 +469,7 @@ function initMenuPage() {
             <div class="row-actions">
               <button type="button" class="btn-mini" data-gizi><span class="material-symbols-outlined">bar_chart</span>Standar Gizi</button>
               <button type="button" class="btn-mini" data-edit><span class="material-symbols-outlined">edit</span>Edit</button>
+              <button type="button" class="btn-mini btn-mini-danger" data-delete><span class="material-symbols-outlined">delete</span>Hapus</button>
             </div>
           </div>
         </div>
@@ -582,8 +583,56 @@ function initMenuPage() {
         showToast(`${m.kcal} kkal • Protein ${m.prot}g • Karbo ${m.carb}g • Lemak ${m.fat}g`));
 
       $('[data-edit]', card)?.addEventListener('click', () => openForm(m));
+      $('[data-delete]', card)?.addEventListener('click', () => handleDeleteMenu(m));
     });
   }
+
+  const deleteMenuBtn = $('#deleteMenuBtn');
+
+  async function handleDeleteMenu(m) {
+    if (!m || !m.id) return;
+    if (!confirm(`Apakah Anda yakin ingin menghapus menu "${m.name}"?`)) return;
+
+    if (deleteMenuBtn) deleteMenuBtn.disabled = true;
+
+    try {
+      const res = await fetch(`/sppg/menu/${m.id}`, {
+        method: 'DELETE',
+        headers: {
+          'X-CSRF-TOKEN': getCsrfToken(),
+          'Accept': 'application/json'
+        }
+      });
+
+      const contentType = res.headers.get('content-type') || '';
+      const json = contentType.includes('application/json') ? await res.json() : null;
+
+      if (res.ok && json?.status === 'success') {
+        const idx = menus.findIndex((x) => x.id === m.id);
+        if (idx !== -1) menus.splice(idx, 1);
+        if (editingId === m.id) {
+          editingId = null;
+          closeModal(modal);
+        }
+        updateCounters();
+        render();
+        showToast(json.message || `Menu ${m.name} berhasil dihapus.`);
+        return;
+      }
+
+      showToast(json?.message || 'Gagal menghapus menu.');
+    } catch (err) {
+      console.error(err);
+      showToast('Terjadi kesalahan jaringan saat menghapus menu.');
+    } finally {
+      if (deleteMenuBtn) deleteMenuBtn.disabled = false;
+    }
+  }
+
+  deleteMenuBtn?.addEventListener('click', () => {
+    const target = editingId ? menus.find((x) => x.id === editingId) : null;
+    if (target) handleDeleteMenu(target);
+  });
 
   const mfImageInput = $('#mfImage');
   const mfImagePreviewWrap = $('#mfImagePreviewWrap');
@@ -632,6 +681,7 @@ function initMenuPage() {
       previewObjectUrl = null;
     }
     setImagePreview(m ? (m.img || m.image || '') : '');
+    if (deleteMenuBtn) deleteMenuBtn.hidden = !m;
     openModal(modal);
     $('#mfName').focus();
   }

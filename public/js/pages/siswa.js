@@ -314,6 +314,7 @@ function initRiwayatPage() {
   let activeFilter = 'all';
   let searchQuery = '';
   let currentSort = 'newest';
+  let currentEditItemIndex = null;
 
   renderRiwayatList();
 
@@ -373,7 +374,7 @@ function initRiwayatPage() {
         </div>
 
         <div class="riwayat-actions-col">
-          <button type="button" class="btn btn-outline btn-sm edit-review-btn" data-id="${item.id || ''}" data-menu-id="${item.menu_id || ''}">
+          <button type="button" class="btn btn-outline btn-sm edit-review-btn" data-index="${cachedHistoryData.indexOf(item)}" data-id="${item.id || ''}" data-menu-id="${item.menu_id || ''}">
             <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
             <span>${item.rating > 0 ? 'Ubah Ulasan' : 'Tulis Ulasan'}</span>
           </button>
@@ -389,9 +390,10 @@ function initRiwayatPage() {
     // Listener tombol Edit Ulasan
     feedContainer.querySelectorAll('.edit-review-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        const itemIndex = btn.dataset.index !== undefined && btn.dataset.index !== '' ? parseInt(btn.dataset.index, 10) : null;
         const id = btn.dataset.id ? parseInt(btn.dataset.id, 10) : null;
         const menuId = btn.dataset.menuId ? parseInt(btn.dataset.menuId, 10) : null;
-        openEditReviewModal(id, menuId);
+        openEditReviewModal(itemIndex, id, menuId);
       });
     });
 
@@ -430,15 +432,23 @@ function initRiwayatPage() {
     });
   }
 
-  function openEditReviewModal(id, menuId) {
-    currentEditReviewId = id || null;
-    currentEditMenuId = menuId || null;
-    const target = cachedHistoryData.find(r => (id && r.id === id) || (menuId && r.menu_id === menuId));
+  function openEditReviewModal(itemIndex, id, menuId) {
+    let target = null;
+    if (Number.isInteger(itemIndex) && cachedHistoryData[itemIndex]) {
+      target = cachedHistoryData[itemIndex];
+      currentEditItemIndex = itemIndex;
+    } else if (id) {
+      currentEditItemIndex = cachedHistoryData.findIndex(r => r.id === id);
+      target = currentEditItemIndex !== -1 ? cachedHistoryData[currentEditItemIndex] : null;
+    } else if (menuId) {
+      currentEditItemIndex = cachedHistoryData.findIndex(r => !r.id && r.menu_id === menuId);
+      target = currentEditItemIndex !== -1 ? cachedHistoryData[currentEditItemIndex] : null;
+    }
+
     if (!target) return;
 
-    if (!currentEditMenuId && target.menu_id) {
-      currentEditMenuId = target.menu_id;
-    }
+    currentEditReviewId = target.id || id || null;
+    currentEditMenuId = target.menu_id || menuId || null;
 
     const modalTitle = document.querySelector('#modalMenuTitle');
     if (modalTitle) modalTitle.textContent = `${target.menuCode}: ${target.menuName}`;
@@ -450,6 +460,7 @@ function initRiwayatPage() {
 
   function closeReviewModal() {
     if (reviewModal) reviewModal.classList.remove('show');
+    currentEditItemIndex = null;
     currentEditReviewId = null;
     currentEditMenuId = null;
   }
@@ -507,10 +518,15 @@ function initRiwayatPage() {
 
         const data = await res.json();
         if (data.status === 'success') {
-          const idx = cachedHistoryData.findIndex(r =>
-            (currentEditReviewId && r.id === currentEditReviewId) ||
-            (currentEditMenuId && r.menu_id === currentEditMenuId)
-          );
+          let idx = (Number.isInteger(currentEditItemIndex) && cachedHistoryData[currentEditItemIndex])
+            ? currentEditItemIndex
+            : -1;
+          if (idx === -1 && currentEditReviewId) {
+            idx = cachedHistoryData.findIndex(r => r.id === currentEditReviewId);
+          }
+          if (idx === -1 && currentEditMenuId) {
+            idx = cachedHistoryData.findIndex(r => !r.id && r.menu_id === currentEditMenuId);
+          }
           if (idx !== -1) {
             if (data.review_id) cachedHistoryData[idx].id = data.review_id;
             cachedHistoryData[idx].rating = newRating;

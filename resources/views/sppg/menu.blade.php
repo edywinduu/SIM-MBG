@@ -153,7 +153,16 @@
                         <label class="sppg-field">Lemak (g)<input type="number" id="mfFat" class="sppg-input" value="15"></label>
                     </div>
                 </div>
-                <div class="sppg-modal-foot"><button type="button" class="btn btn-secondary btn-sm" data-close>Batal</button><button type="submit" class="btn btn-primary btn-sm">Simpan Menu</button></div>
+                <div class="sppg-modal-foot sppg-modal-foot-split">
+                    <button type="button" class="btn btn-danger-outline btn-sm" id="deleteMenuBtn" hidden>
+                        <span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
+                        <span>Hapus Menu</span>
+                    </button>
+                    <div class="sppg-modal-foot-right">
+                        <button type="button" class="btn btn-secondary btn-sm" data-close>Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Simpan Menu</button>
+                    </div>
+                </div>
             </form>
         </div>
     </div>
