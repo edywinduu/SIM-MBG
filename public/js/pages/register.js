@@ -1,10 +1,3 @@
-/**
- * SIM-MBG — Register Module (register.js)
- * Menangani alur klaim akun berjenjang (multi-step) siswa:
- * Langkah 1: Verifikasi NISN & Tanggal Lahir ke server (/register/verify)
- * Langkah 2: Lengkapi Akun Pengguna & Kata Sandi (/register)
- */
-
 document.addEventListener('DOMContentLoaded', () => {
   initRegisterModule();
 });
@@ -23,11 +16,11 @@ function initRegisterModule() {
   const regAlertText = document.querySelector('#regAlertText');
   const regAlertIcon = document.querySelector('#regAlertIcon');
 
-  // Input Verifikasi Identitas (Langkah 1)
+  // Input Verifikasi Identitas 
   const regNisn = document.querySelector('#regNisn');
   const regBirthDate = document.querySelector('#regBirthDate');
 
-  // Input Data Akun (Langkah 2)
+  // Input Data Akun 
   const regUsername = document.querySelector('#regUsername');
   const regEmail = document.querySelector('#regEmail');
   const regPassword = document.querySelector('#regPassword');
@@ -40,6 +33,7 @@ function initRegisterModule() {
 
   const STORAGE_KEY_REMEMBER = 'sim_mbg_remembered_user';
   const STEP_1_FIELDS = ['nisn', 'birth_date'];
+  let currentStep = 1;
 
   if (btnNextStep) {
     btnNextStep.addEventListener('click', handleGoToStep2);
@@ -59,6 +53,10 @@ function initRegisterModule() {
    * Verifikasi NISN & Tanggal Lahir ke server sebelum lanjut ke Langkah 2
    */
   async function handleGoToStep2() {
+    if (btnNextStep?.disabled) {
+      return;
+    }
+
     hideAlert();
 
     if (!validateStep1()) {
@@ -117,12 +115,13 @@ function initRegisterModule() {
   }
 
   /**
-   * Menampilkan kontainer langkah 1 atau 2 beserta status stepper pill
+   Menampilkan kontainer langkah 1 atau 2 beserta status stepper pill
    */
   function showStep(stepNumber) {
     if (!step1Container || !step2Container) return;
 
     if (stepNumber === 2) {
+      currentStep = 2;
       step1Container.style.display = 'none';
       step2Container.style.display = 'block';
 
@@ -137,6 +136,7 @@ function initRegisterModule() {
         registerSubtitle.textContent = 'Langkah 2 dari 2: Lengkapi Akun Pengguna & Kata Sandi';
       }
     } else {
+      currentStep = 1;
       step2Container.style.display = 'none';
       step1Container.style.display = 'block';
 
@@ -153,9 +153,6 @@ function initRegisterModule() {
     }
   }
 
-  /**
-   * Validasi input pada Langkah 1 (NISN & Tanggal Lahir)
-   */
   function validateStep1() {
     const nisnVal = regNisn ? regNisn.value.trim() : '';
     const birthDateVal = regBirthDate ? regBirthDate.value.trim() : '';
@@ -184,9 +181,6 @@ function initRegisterModule() {
     return true;
   }
 
-  /**
-   * Menangani toggle visibilitas kata sandi dan konfirmasi
-   */
   function initPasswordToggles() {
     function setVisibility(inputEl, iconEl, isVisible) {
       if (!inputEl) return;
@@ -219,11 +213,14 @@ function initRegisterModule() {
     }
   }
 
-  /**
-   * Mengirimkan data klaim akun ke backend Laravel via Fetch API (POST)
-   */
   async function handleRegisterSubmit(e) {
     e.preventDefault();
+
+    if (currentStep === 1) {
+      await handleGoToStep2();
+      return;
+    }
+
     hideAlert();
 
     if (!validateStep1()) {
@@ -346,9 +343,6 @@ function initRegisterModule() {
     return (data && data.message) ? data.message : fallbackMessage;
   }
 
-  /**
-   * Mengatur indikator loading pada tombol verifikasi Langkah 1
-   */
   function setVerifyLoadingState(isLoading) {
     if (!btnNextStep) return;
 
@@ -367,9 +361,6 @@ function initRegisterModule() {
     }
   }
 
-  /**
-   * Mengatur indikator loading pada tombol submit registrasi
-   */
   function setLoadingState(isLoading) {
     if (!btnRegisterSubmit) return;
 
