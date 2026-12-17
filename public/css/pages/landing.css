@@ -879,22 +879,24 @@
   }
 
   .carousel-card {
-    width: 310px;
+    width: min(310px, calc(100% - 16px));
     height: 195px;
     border-radius: 16px;
   }
 
   .carousel-card.card-left {
-    transform: translateX(-34%) scale(0.85);
+    transform: translateX(-28%) scale(0.85);
   }
 
   .carousel-card.card-right {
-    transform: translateX(34%) scale(0.85);
+    transform: translateX(28%) scale(0.85);
   }
 
   .carousel-nav-btn {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .carousel-nav-btn.prev-btn {
@@ -906,13 +908,100 @@
   }
 
   .step-badge-pill {
-    font-size: 11px;
+    font-size: 0.75rem;
     padding: 4px 12px;
     top: 10px;
   }
 
   .carousel-bottom-caption {
-    font-size: 18px;
+    font-size: clamp(1rem, 4.2vw, 1.125rem);
     margin-top: var(--space-16);
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-section {
+    padding: 2.25rem 0 2rem;
+  }
+
+  .hero-title {
+    font-size: clamp(1.75rem, 6vw, 2.5rem);
+    line-height: 1.2;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(0.9375rem, 2.5vw, 1.0625rem);
+  }
+
+  .hero-cta-group,
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .hero-cta-group .btn,
+  .hero-actions .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .features-section,
+  .flow-section,
+  .roles-section,
+  .cta-banner-section {
+    padding: 2.5rem 0;
+  }
+
+  .cta-banner {
+    padding: 2rem 1.25rem;
+  }
+
+  .card-hero-img {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-section {
+    padding: 1.5rem 0 1.75rem;
+  }
+
+  .hero-stats {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .feature-card,
+  .role-card {
+    padding: 1.25rem;
+  }
+
+  .timeline-container {
+    max-width: 100%;
+    padding: 0 0.25rem;
+  }
+
+  .step-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .carousel-viewport {
+    height: 190px;
+  }
+
+  .carousel-card {
+    width: calc(100% - 12px);
+    height: 170px;
+  }
+
+  .carousel-card.card-left,
+  .carousel-card.card-right {
+    opacity: 0;
+    pointer-events: none;
   }
 }

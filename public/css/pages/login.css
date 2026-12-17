@@ -806,3 +806,71 @@
   color: var(--color-primary);
   transform: translateX(3px);
 }
+
+@media (max-width: 768px) {
+  .auth-main {
+    padding: 1.5rem 1rem 2.25rem;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 100%;
+    padding: 2rem 1.5rem;
+  }
+
+  .auth-input,
+  .auth-select,
+  .auth-submit-btn,
+  .btn-demo-entry,
+  .btn-back-step,
+  .demo-role-card {
+    min-height: 44px;
+  }
+
+  .auth-input,
+  .auth-select {
+    font-size: 1rem;
+  }
+
+  .btn-toggle-pass {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .demo-role-grid {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-main {
+    padding: 1rem 0.75rem 2rem;
+  }
+
+  .auth-card {
+    padding: 1.5rem 1rem;
+    border-radius: 1rem;
+  }
+
+  .auth-title {
+    font-size: clamp(1.375rem, 6vw, 1.625rem);
+  }
+
+  .auth-subtitle {
+    font-size: 0.875rem;
+  }
+
+  .demo-role-card {
+    padding: 0.875rem;
+    gap: 0.75rem;
+  }
+
+  .demo-role-account {
+    white-space: normal;
+    word-break: break-word;
+  }
+}

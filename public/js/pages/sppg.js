@@ -585,6 +585,37 @@ function initMenuPage() {
     });
   }
 
+  const mfImageInput = $('#mfImage');
+  const mfImagePreviewWrap = $('#mfImagePreviewWrap');
+  const mfImagePreview = $('#mfImagePreview');
+  let previewObjectUrl = null;
+
+  function setImagePreview(src) {
+    if (!mfImagePreviewWrap || !mfImagePreview) return;
+    if (src) {
+      mfImagePreview.src = src;
+      mfImagePreviewWrap.hidden = false;
+    } else {
+      mfImagePreview.removeAttribute('src');
+      mfImagePreviewWrap.hidden = true;
+    }
+  }
+
+  mfImageInput?.addEventListener('change', () => {
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
+    }
+    const file = mfImageInput.files?.[0];
+    if (file) {
+      previewObjectUrl = URL.createObjectURL(file);
+      setImagePreview(previewObjectUrl);
+    } else {
+      const existing = editingId ? menus.find((x) => x.id === editingId) : null;
+      setImagePreview(existing?.img || existing?.image || '');
+    }
+  });
+
   function openForm(m) {
     editingId = m ? m.id : null;
     $('#menuModalTitle').textContent = m ? 'Edit Menu' : 'Tambah Menu Baru';
@@ -595,6 +626,12 @@ function initMenuPage() {
     $('#mfCarb').value = m ? m.carb : 72;
     $('#mfProt').value = m ? m.prot : 26;
     $('#mfFat').value = m ? m.fat : 15;
+    if (mfImageInput) mfImageInput.value = '';
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
+    }
+    setImagePreview(m ? (m.img || m.image || '') : '');
     openModal(modal);
     $('#mfName').focus();
   }
@@ -608,35 +645,53 @@ function initMenuPage() {
       return;
     }
 
-    const payload = {
-      name,
-      desc: $('#mfDesc').value.trim() || '-',
-      kcal,
-      cat: $('#mfCat').value,
-      carb: parseInt($('#mfCarb').value, 10) || 0,
-      prot: parseInt($('#mfProt').value, 10) || 0,
-      fat: parseInt($('#mfFat').value, 10) || 0,
-      date: window.SPPG_TARGET_DATE || ''
-    };
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('desc', $('#mfDesc').value.trim() || '-');
+    formData.append('kcal', String(kcal));
+    formData.append('cat', $('#mfCat').value);
+    formData.append('carb', String(parseInt($('#mfCarb').value, 10) || 0));
+    formData.append('prot', String(parseInt($('#mfProt').value, 10) || 0));
+    formData.append('fat', String(parseInt($('#mfFat').value, 10) || 0));
+    formData.append('date', window.SPPG_TARGET_DATE || '');
+
+    if (editingId) {
+      formData.append('_method', 'PUT');
+    }
+
+    const selectedImage = mfImageInput?.files?.[0];
+    if (selectedImage) {
+      formData.append('image', selectedImage);
+    }
 
     const submitBtn = $('button[type="submit"]', form);
     if (submitBtn) submitBtn.disabled = true;
 
     try {
       const url = editingId ? `/sppg/menu/${editingId}` : '/sppg/menu';
-      const method = editingId ? 'PUT' : 'POST';
       const res = await fetch(url, {
-        method,
+        method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           'X-CSRF-TOKEN': getCsrfToken(),
           'Accept': 'application/json'
         },
-        body: JSON.stringify(payload)
+        body: formData
       });
-      const json = await res.json();
 
-      if (res.ok && json.status === 'success' && json.menu) {
+      if (res.status === 413) {
+        showToast('Ukuran gambar terlalu besar. Maksimal ukuran gambar adalah 2 MB.');
+        return;
+      }
+
+      if (res.status === 419) {
+        showToast('Sesi halaman telah kedaluwarsa. Silakan muat ulang halaman.');
+        return;
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      const json = contentType.includes('application/json') ? await res.json() : null;
+
+      if (res.ok && json?.status === 'success' && json.menu) {
         if (editingId) {
           const target = menus.find((x) => x.id === editingId);
           if (target) Object.assign(target, json.menu);
@@ -649,21 +704,15 @@ function initMenuPage() {
         showToast(json.message || (editingId ? 'Menu diperbarui' : 'Menu baru ditambahkan'));
         return;
       }
+
+      const firstError = json?.errors ? Object.values(json.errors).flat().find(Boolean) : null;
+      showToast(firstError || json?.message || 'Gagal menyimpan menu. Periksa kembali data yang diisi.');
     } catch (err) {
       console.error(err);
+      showToast('Terjadi kesalahan jaringan saat menyimpan menu.');
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
-
-    if (editingId) {
-      Object.assign(menus.find((x) => x.id === editingId) || {}, payload);
-    } else {
-      menus.push({ id: Date.now(), day: 'Belum dijadwalkan', tags: [['ok', 'Menunggu verifikasi']], active: true, img: '', ...payload });
-    }
-    closeModal(modal);
-    updateCounters();
-    render();
-    showToast(editingId ? 'Menu diperbarui' : 'Menu baru ditambahkan');
   });
 
   $('#addMenuBtn')?.addEventListener('click', () => openForm(null));
@@ -983,6 +1032,34 @@ const DEFAULT_FAVORITES = [
 ];
 
 function initReviewPage() {
+  const datePickerTrigger = $('#dayDatePickerTrigger');
+  const datePickerInput = $('#dayDatePickerInput');
+  if (datePickerTrigger && datePickerInput && !datePickerTrigger.dataset.bound) {
+    datePickerTrigger.dataset.bound = 'true';
+    datePickerTrigger.addEventListener('click', () => {
+      try {
+        if (typeof datePickerInput.showPicker === 'function') {
+          datePickerInput.showPicker();
+        } else {
+          datePickerInput.focus();
+          datePickerInput.click();
+        }
+      } catch (_) {
+        datePickerInput.focus();
+        datePickerInput.click();
+      }
+    });
+
+    datePickerInput.addEventListener('change', () => {
+      const selectedDate = datePickerInput.value;
+      const baseUrl = datePickerInput.dataset.baseUrl || window.location.pathname;
+      if (!selectedDate) return;
+      const url = new URL(baseUrl, window.location.origin);
+      url.searchParams.set('date', selectedDate);
+      window.location.href = url.toString();
+    });
+  }
+
   const list = $('#feedbackList');
   if (!list) return;
 

@@ -129,10 +129,20 @@
     <div class="sppg-modal" id="menuModal" role="dialog" aria-modal="true" aria-labelledby="menuModalTitle">
         <div class="sppg-modal-card">
             <div class="sppg-modal-head"><h3 id="menuModalTitle">Tambah Menu Baru</h3><button type="button" class="modal-close" data-close aria-label="Tutup"><span class="material-symbols-outlined">close</span></button></div>
-            <form id="menuForm" novalidate>
+            <form id="menuForm" enctype="multipart/form-data" novalidate>
                 <div class="sppg-modal-body">
                     <label class="sppg-field">Nama Paket Menu<input type="text" id="mfName" class="sppg-input" required placeholder="Contoh: Paket Ayam Bakar & Sayur Asem"></label>
                     <label class="sppg-field">Komposisi Singkat<textarea id="mfDesc" class="sppg-input" rows="2" placeholder="Nasi, lauk, sayur, buah..."></textarea></label>
+                    <div class="sppg-field">
+                        <span>Gambar Menu (Opsional)</span>
+                        <div class="sppg-img-upload-box">
+                            <div class="sppg-img-preview" id="mfImagePreviewWrap" hidden>
+                                <img id="mfImagePreview" src="" alt="Preview Gambar Menu">
+                            </div>
+                            <input type="file" id="mfImage" name="image" class="sppg-input sppg-file-input" accept="image/jpeg,image/png,image/jpg,image/webp">
+                            <small class="sppg-field-hint">Format: JPG, PNG, atau WEBP. Maksimal 2 MB.</small>
+                        </div>
+                    </div>
                     <div class="sppg-field-row">
                         <label class="sppg-field">Kalori (kkal)<input type="number" id="mfKcal" class="sppg-input" min="300" max="900" value="620" required></label>
                         <label class="sppg-field">Kategori<select id="mfCat" class="sppg-input"><option value="reguler">Reguler SD/SMP</option><option value="khusus">Alergi Khusus</option><option value="cadangan">Cadangan Darurat</option></select></label>

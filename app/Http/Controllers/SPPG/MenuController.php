@@ -73,6 +73,10 @@ class MenuController extends BaseSppgController
      */
     public function store(Request $request): JsonResponse
     {
+        if ($uploadError = $this->validateUploadedImageError($request)) {
+            return $uploadError;
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:150',
             'desc' => 'nullable|string',
@@ -157,6 +161,10 @@ class MenuController extends BaseSppgController
                 'status' => 'error',
                 'message' => 'Data menu tidak ditemukan.',
             ], 404);
+        }
+
+        if ($uploadError = $this->validateUploadedImageError($request)) {
+            return $uploadError;
         }
 
         $validated = $request->validate([
@@ -411,6 +419,27 @@ class MenuController extends BaseSppgController
         return $isActiveOnDate
             ? $targetDate->translatedFormat('l, d M Y')
             : 'Belum Dijadwalkan';
+    }
+
+    private function validateUploadedImageError(Request $request): ?JsonResponse
+    {
+        $uploadedFile = $request->file('image');
+        if ($uploadedFile && ! $uploadedFile->isValid()) {
+            $errorCode = $uploadedFile->getError();
+            $message = in_array($errorCode, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                ? 'Ukuran gambar menu terlalu besar. Maksimal ukuran gambar adalah 2 MB.'
+                : 'Berkas gambar menu gagal diunggah ke server. Silakan coba lagi.';
+
+            return response()->json([
+                'status' => 'error',
+                'message' => $message,
+                'errors' => [
+                    'image' => [$message],
+                ],
+            ], 422);
+        }
+
+        return null;
     }
 
     /**

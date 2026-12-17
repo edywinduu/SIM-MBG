@@ -76,6 +76,25 @@
   border-radius: var(--radius-md);
 }
 
+@media (max-width: 768px) {
+  .btn,
+  .btn-sm,
+  .btn-lg {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .btn {
+    padding: 0.65rem 1.1rem;
+    font-size: 0.9375rem;
+  }
+
+  .btn-sm {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
