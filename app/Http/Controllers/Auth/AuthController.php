@@ -181,6 +181,7 @@ class AuthController extends Controller
 
                 ActivityLog::create([
                     'sppg_id' => $sppgId,
+                    'user_id' => $user->id,
                     'title' => 'Aktivasi Akun Siswa',
                     'description' => "Siswa {$student->name}{$classLabel}{$schoolLabel} berhasil mengaktifkan akun (@{$user->username}).",
                     'status' => 'Terverifikasi',
