@@ -215,4 +215,3 @@ vendor/bin/pint --dirty
 
 - [`AGENTS.md`](AGENTS.md) — Standar kode, pembagian modul tim, struktur Laravel + Blade + CSS/JS, dan aturan kolaborasi Git.
 - [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) — Hasil audit file Figma SIM-MBG, spesifikasi token desain, dan catatan implementasi di Laravel.
-- [`CLAUDE.md`](CLAUDE.md) — Panduan Laravel Boost dan ringkasan konteks proyek untuk AI Coding Assistant.
