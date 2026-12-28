@@ -964,6 +964,74 @@
   color: var(--color-white);
 }
 
+.school-badges-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.school-classes-subtitle {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+  margin-bottom: var(--space-16);
+}
+
+.school-class-add-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: var(--space-16);
+}
+
+.school-class-add-form .form-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.school-classes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.school-class-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-soft);
+}
+
+.school-class-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.school-class-name {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.school-classes-empty {
+  text-align: center;
+  padding: 20px 12px;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
 @media (max-width: 1024px) {
   .kpi-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -981,18 +1049,80 @@
   .form-grid-2 {
     grid-template-columns: 1fr;
   }
+  .admin-page-header,
+  .section-header,
   .admin-toolbar {
     flex-direction: column;
     align-items: stretch;
+    gap: 0.75rem;
   }
   .search-box {
     max-width: 100%;
+    width: 100%;
   }
   .toolbar-filters {
     width: 100%;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
-  .admin-nav-menu {
-    display: none; 
+  .admin-table-wrap,
+  .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-table {
+    min-width: 680px;
+  }
+  .admin-toolbar input,
+  .admin-toolbar select,
+  .admin-toolbar button,
+  .btn-icon,
+  .action-btn,
+  .modal-close,
+  .form-control,
+  .form-select {
+    min-height: 44px;
+  }
+  .btn-icon,
+  .action-btn,
+  .modal-close {
+    min-width: 44px;
+  }
+  .admin-toolbar input,
+  .admin-toolbar select,
+  .form-control,
+  .form-select {
+    font-size: 1rem;
+  }
+  .modal-content,
+  .admin-modal-card {
+    width: calc(100vw - 24px);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .admin-toast {
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 480px) {
+  .kpi-card,
+  .admin-card,
+  .table-card {
+    padding: 1rem;
+  }
+  .admin-page-title {
+    font-size: clamp(1.375rem, 6vw, 1.75rem);
+  }
+  .modal-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.625rem;
+  }
+  .modal-footer .btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 

@@ -314,6 +314,7 @@ function initRiwayatPage() {
   let activeFilter = 'all';
   let searchQuery = '';
   let currentSort = 'newest';
+  let currentEditItemIndex = null;
 
   renderRiwayatList();
 
@@ -373,7 +374,7 @@ function initRiwayatPage() {
         </div>
 
         <div class="riwayat-actions-col">
-          <button type="button" class="btn btn-outline btn-sm edit-review-btn" data-id="${item.id || ''}" data-menu-id="${item.menu_id || ''}">
+          <button type="button" class="btn btn-outline btn-sm edit-review-btn" data-index="${cachedHistoryData.indexOf(item)}" data-id="${item.id || ''}" data-menu-id="${item.menu_id || ''}">
             <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
             <span>${item.rating > 0 ? 'Ubah Ulasan' : 'Tulis Ulasan'}</span>
           </button>
@@ -389,9 +390,10 @@ function initRiwayatPage() {
     // Listener tombol Edit Ulasan
     feedContainer.querySelectorAll('.edit-review-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        const itemIndex = btn.dataset.index !== undefined && btn.dataset.index !== '' ? parseInt(btn.dataset.index, 10) : null;
         const id = btn.dataset.id ? parseInt(btn.dataset.id, 10) : null;
         const menuId = btn.dataset.menuId ? parseInt(btn.dataset.menuId, 10) : null;
-        openEditReviewModal(id, menuId);
+        openEditReviewModal(itemIndex, id, menuId);
       });
     });
 
@@ -430,15 +432,23 @@ function initRiwayatPage() {
     });
   }
 
-  function openEditReviewModal(id, menuId) {
-    currentEditReviewId = id || null;
-    currentEditMenuId = menuId || null;
-    const target = cachedHistoryData.find(r => (id && r.id === id) || (menuId && r.menu_id === menuId));
+  function openEditReviewModal(itemIndex, id, menuId) {
+    let target = null;
+    if (Number.isInteger(itemIndex) && cachedHistoryData[itemIndex]) {
+      target = cachedHistoryData[itemIndex];
+      currentEditItemIndex = itemIndex;
+    } else if (id) {
+      currentEditItemIndex = cachedHistoryData.findIndex(r => r.id === id);
+      target = currentEditItemIndex !== -1 ? cachedHistoryData[currentEditItemIndex] : null;
+    } else if (menuId) {
+      currentEditItemIndex = cachedHistoryData.findIndex(r => !r.id && r.menu_id === menuId);
+      target = currentEditItemIndex !== -1 ? cachedHistoryData[currentEditItemIndex] : null;
+    }
+
     if (!target) return;
 
-    if (!currentEditMenuId && target.menu_id) {
-      currentEditMenuId = target.menu_id;
-    }
+    currentEditReviewId = target.id || id || null;
+    currentEditMenuId = target.menu_id || menuId || null;
 
     const modalTitle = document.querySelector('#modalMenuTitle');
     if (modalTitle) modalTitle.textContent = `${target.menuCode}: ${target.menuName}`;
@@ -450,6 +460,7 @@ function initRiwayatPage() {
 
   function closeReviewModal() {
     if (reviewModal) reviewModal.classList.remove('show');
+    currentEditItemIndex = null;
     currentEditReviewId = null;
     currentEditMenuId = null;
   }
@@ -507,10 +518,15 @@ function initRiwayatPage() {
 
         const data = await res.json();
         if (data.status === 'success') {
-          const idx = cachedHistoryData.findIndex(r =>
-            (currentEditReviewId && r.id === currentEditReviewId) ||
-            (currentEditMenuId && r.menu_id === currentEditMenuId)
-          );
+          let idx = (Number.isInteger(currentEditItemIndex) && cachedHistoryData[currentEditItemIndex])
+            ? currentEditItemIndex
+            : -1;
+          if (idx === -1 && currentEditReviewId) {
+            idx = cachedHistoryData.findIndex(r => r.id === currentEditReviewId);
+          }
+          if (idx === -1 && currentEditMenuId) {
+            idx = cachedHistoryData.findIndex(r => !r.id && r.menu_id === currentEditMenuId);
+          }
           if (idx !== -1) {
             if (data.review_id) cachedHistoryData[idx].id = data.review_id;
             cachedHistoryData[idx].rating = newRating;
@@ -585,6 +601,44 @@ function initProfilePage() {
     });
   });
 
+  async function parseApiResponse(res, fallbackMessage) {
+    if (res.status === 413) {
+      return {
+        ok: false,
+        data: null,
+        message: 'Ukuran foto terlalu besar. Maksimal ukuran foto adalah 2 MB.'
+      };
+    }
+
+    if (res.status === 419) {
+      return {
+        ok: false,
+        data: null,
+        message: 'Sesi halaman telah kedaluwarsa. Silakan muat ulang halaman.'
+      };
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {
+        ok: false,
+        data: null,
+        message: fallbackMessage
+      };
+    }
+
+    const data = await res.json();
+    const firstValidationError = data?.errors
+      ? Object.values(data.errors).flat().find(Boolean)
+      : null;
+
+    return {
+      ok: res.ok && data?.status === 'success',
+      data,
+      message: firstValidationError || data?.message || fallbackMessage
+    };
+  }
+
   // Simpan formulir alergi ke database
   if (profileForm && !profileForm.dataset.bound) {
     profileForm.dataset.bound = 'true';
@@ -619,11 +673,11 @@ function initProfilePage() {
           })
         });
 
-        const data = await res.json();
-        if (data.status === 'success') {
-          showStudentToast(data.message || 'Data preferensi alergi berhasil diperbarui!', 'success');
+        const result = await parseApiResponse(res, 'Gagal memperbarui data alergi.');
+        if (result.ok) {
+          showStudentToast(result.message || 'Data preferensi alergi berhasil diperbarui!', 'success');
         } else {
-          showStudentToast(data.message || 'Gagal memperbarui data alergi.', 'error');
+          showStudentToast(result.message, 'error');
         }
       } catch (err) {
         console.error(err);
@@ -676,103 +730,101 @@ function initProfilePage() {
           body: formData
         });
 
-        const data = await res.json();
-        if (data.status === 'success') {
-          const imgUrl = data.avatar_url;
+        const result = await parseApiResponse(res, 'Gagal mengunggah foto profil.');
+        if (result.ok) {
+          const imgUrl = result.data.avatar_url;
           if (profileAvatarDisplay) {
             profileAvatarDisplay.innerHTML = `<img src="${imgUrl}" alt="Foto Profil">`;
           }
           document.querySelectorAll('.student-user-avatar').forEach(chip => {
             chip.innerHTML = `<img src="${imgUrl}" alt="Foto Profil">`;
           });
-          avatarFileInput.value = '';
-          showStudentToast(data.message || 'Foto profil berhasil diperbarui!', 'success');
+          showStudentToast(result.message || 'Foto profil berhasil diperbarui!', 'success');
         } else {
-          showStudentToast(data.message || 'Gagal mengunggah foto profil.', 'error');
+          showStudentToast(result.message, 'error');
         }
       } catch (err) {
         console.error(err);
         showStudentToast('Terjadi kesalahan saat mengunggah foto profil.', 'error');
+      } finally {
+        avatarFileInput.value = '';
       }
     });
   }
 
-  // Modal ubah nama profil
+  // Edit username langsung di section sidebar (inline)
   const btnEditProfileTrigger = document.querySelector('#btnEditProfileTrigger');
-  const editUsernameModal = document.querySelector('#editUsernameModal');
-  const closeUsernameModalBtn = document.querySelector('#closeUsernameModalBtn');
-  const cancelUsernameModalBtn = document.querySelector('#cancelUsernameModalBtn');
-  const editUsernameForm = document.querySelector('#editUsernameForm');
-  const newUsernameInput = document.querySelector('#newUsernameInput');
+  const profileUsernameDisplay = document.querySelector('#profileUsernameDisplay');
+  const editUsernameInlineForm = document.querySelector('#editUsernameInlineForm');
+  const inlineUsernameInput = document.querySelector('#inlineUsernameInput');
+  const cancelInlineUsernameBtn = document.querySelector('#cancelInlineUsernameBtn');
 
-  function openUsernameModal() {
-    if (!editUsernameModal) return;
-    editUsernameModal.classList.add('show');
-    if (newUsernameInput) newUsernameInput.focus();
-  }
-
-  function closeUsernameModal() {
-    if (editUsernameModal) {
-      editUsernameModal.classList.remove('show');
+  function openInlineUsernameEdit() {
+    if (!editUsernameInlineForm) return;
+    if (inlineUsernameInput && profileUsernameDisplay) {
+      const currentUsername = profileUsernameDisplay.textContent.trim();
+      inlineUsernameInput.value = currentUsername === '–' ? '' : currentUsername;
+    }
+    if (profileUsernameDisplay) profileUsernameDisplay.hidden = true;
+    if (btnEditProfileTrigger) btnEditProfileTrigger.hidden = true;
+    editUsernameInlineForm.hidden = false;
+    if (inlineUsernameInput) {
+      inlineUsernameInput.focus();
+      inlineUsernameInput.select();
     }
   }
 
-  if (btnEditProfileTrigger) btnEditProfileTrigger.addEventListener('click', openUsernameModal);
-  if (closeUsernameModalBtn) closeUsernameModalBtn.addEventListener('click', closeUsernameModal);
-  if (cancelUsernameModalBtn) cancelUsernameModalBtn.addEventListener('click', closeUsernameModal);
-
-  // Tutup modal jika klik di area luar modal (backdrop)
-  if (editUsernameModal) {
-    editUsernameModal.addEventListener('click', (e) => {
-      if (e.target === editUsernameModal) {
-        closeUsernameModal();
-      }
-    });
+  function closeInlineUsernameEdit() {
+    if (!editUsernameInlineForm) return;
+    editUsernameInlineForm.hidden = true;
+    if (profileUsernameDisplay) profileUsernameDisplay.hidden = false;
+    if (btnEditProfileTrigger) btnEditProfileTrigger.hidden = false;
   }
 
-  // Tutup modal jika menekan tombol Escape di keyboard
+  if (btnEditProfileTrigger) btnEditProfileTrigger.addEventListener('click', openInlineUsernameEdit);
+  if (cancelInlineUsernameBtn) cancelInlineUsernameBtn.addEventListener('click', closeInlineUsernameEdit);
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && editUsernameModal?.classList.contains('show')) {
-      closeUsernameModal();
+    if (e.key === 'Escape' && editUsernameInlineForm && !editUsernameInlineForm.hidden) {
+      closeInlineUsernameEdit();
     }
   });
 
-  if (editUsernameForm && !editUsernameForm.dataset.bound) {
-    editUsernameForm.dataset.bound = 'true';
-    editUsernameForm.addEventListener('submit', async (e) => {
+  if (editUsernameInlineForm && !editUsernameInlineForm.dataset.bound) {
+    editUsernameInlineForm.dataset.bound = 'true';
+    editUsernameInlineForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const newName = newUsernameInput ? newUsernameInput.value.trim() : '';
-      if (!newName) return;
+      const newUsername = inlineUsernameInput ? inlineUsernameInput.value.trim() : '';
 
-      const saveBtn = document.querySelector('#saveUsernameBtn');
+      const saveBtn = document.querySelector('#saveInlineUsernameBtn');
       if (saveBtn) saveBtn.disabled = true;
 
       try {
         const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-        const res = await fetch('/student/profile/name', {
+        const res = await fetch('/student/profile/username', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-CSRF-TOKEN': csrf,
             'Accept': 'application/json'
           },
-          body: JSON.stringify({ name: newName })
+          body: JSON.stringify({ username: newUsername })
         });
 
-        const data = await res.json();
-        if (data.status === 'success') {
-          const finalName = data.name || newName;
-          document.querySelectorAll('.student-display-name').forEach(el => {
-            el.textContent = finalName;
-          });
-          closeUsernameModal();
-          showStudentToast(data.message || `Nama profil berhasil diubah menjadi "${finalName}"!`, 'success');
+        const result = await parseApiResponse(res, 'Gagal mengubah username.');
+        if (result.ok) {
+          const finalUsername = result.data?.username || newUsername;
+          if (profileUsernameDisplay) {
+            profileUsernameDisplay.textContent = finalUsername;
+          }
+          closeInlineUsernameEdit();
+          showStudentToast(result.message || `Username berhasil diubah menjadi "${finalUsername}"!`, 'success');
         } else {
-          showStudentToast(data.message || 'Gagal mengubah nama profil.', 'error');
+          showStudentToast(result.message, 'error');
         }
       } catch (err) {
         console.error(err);
-        showStudentToast('Terjadi kesalahan jaringan saat memperbarui nama profil.', 'error');
+        showStudentToast('Terjadi kesalahan jaringan saat memperbarui username.', 'error');
       } finally {
         if (saveBtn) saveBtn.disabled = false;
       }

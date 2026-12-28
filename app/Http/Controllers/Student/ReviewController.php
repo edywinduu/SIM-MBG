@@ -52,6 +52,25 @@ class ReviewController extends BaseStudentController
             return response()->json(['status' => 'error', 'message' => 'ID menu tidak valid.'], 422);
         }
 
+        $todayExisting = $student->reviews()
+            ->where('menu_id', $menuId)
+            ->whereDate('created_at', today())
+            ->latest('id')
+            ->first();
+
+        if ($todayExisting) {
+            $todayExisting->update([
+                'rating' => $rating,
+                'comment' => $comment,
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Ulasan berhasil diperbarui!',
+                'review_id' => $todayExisting->id,
+            ]);
+        }
+
         $review = $student->reviews()->create([
             'menu_id' => $menuId,
             'rating' => $rating,

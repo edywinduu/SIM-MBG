@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Allergen;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\SppgUnit;
 use App\Models\Student;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class StudentController extends Controller
@@ -26,13 +28,15 @@ class StudentController extends Controller
         $menuFilter = $request->input('menu_type');
 
         // Query builder
-        $query = Student::with(['school', 'allergies']);
+        $query = Student::with(['school', 'schoolClass', 'allergies']);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('nisn', 'like', "%{$search}%")
-                    ->orWhere('class_name', 'like', "%{$search}%");
+                    ->orWhereHas('schoolClass', function ($classQuery) use ($search) {
+                        $classQuery->where('name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -64,8 +68,9 @@ class StudentController extends Controller
             'special_percent' => $specialPercent,
         ];
 
-        // List semua sekolah untuk dropdown filter & form
+        // List semua sekolah & kelas untuk dropdown filter & form
         $schools = School::orderBy('name')->get(['id', 'name']);
+        $classes = SchoolClass::orderBy('name')->get(['id', 'school_id', 'name']);
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
@@ -83,7 +88,7 @@ class StudentController extends Controller
             ]);
         }
 
-        return view('admin.students', compact('students', 'recap', 'schools', 'search', 'schoolFilter', 'menuFilter'));
+        return view('admin.students', compact('students', 'recap', 'schools', 'classes', 'search', 'schoolFilter', 'menuFilter'));
     }
 
     /**
@@ -94,8 +99,13 @@ class StudentController extends Controller
         $validated = $request->validate([
             'nisn' => 'required|string|max:12|unique:students,nisn',
             'name' => 'required|string|max:100',
+            'birth_date' => 'required|date|before_or_equal:today',
             'school_id' => 'required|exists:schools,id',
-            'class_name' => 'required|string|max:20',
+            'class_id' => [
+                'required',
+                'integer',
+                Rule::exists('classes', 'id')->where('school_id', $request->input('school_id')),
+            ],
             'recipient_status' => 'required|string',
             'menu_type' => 'nullable|string',
             'allergies' => 'nullable|string',
@@ -109,10 +119,13 @@ class StudentController extends Controller
             $student = Student::create([
                 'nisn' => $validated['nisn'],
                 'name' => $validated['name'],
+                'birth_date' => $validated['birth_date'],
                 'school_id' => $validated['school_id'],
-                'class_name' => $validated['class_name'],
+                'class_id' => $validated['class_id'],
                 'recipient_status' => $status,
             ]);
+
+            $student->load('schoolClass');
 
             // Sync allergies if specified
             $this->syncStudentAllergies($student, $request->input('allergies'), $request->input('menu_type'));
@@ -136,7 +149,7 @@ class StudentController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => "Siswa \"{$student->name}\" berhasil ditambahkan!",
-                'data' => $student->load(['school', 'allergies']),
+                'data' => $student->load(['school', 'schoolClass', 'allergies']),
             ], 201);
         }
 
@@ -148,7 +161,7 @@ class StudentController extends Controller
      */
     public function show(int $id): JsonResponse
     {
-        $student = Student::with(['school', 'allergies'])->findOrFail($id);
+        $student = Student::with(['school', 'schoolClass', 'allergies'])->findOrFail($id);
 
         $allergyNames = $student->allergies->pluck('name')->join(', ');
 
@@ -158,7 +171,9 @@ class StudentController extends Controller
                 'id' => $student->id,
                 'nisn' => $student->nisn,
                 'name' => $student->name,
+                'birth_date' => $student->birth_date?->format('Y-m-d'),
                 'school_id' => $student->school_id,
+                'class_id' => $student->class_id,
                 'class_name' => $student->class_name,
                 'recipient_status' => $student->recipient_status === 'active' ? 'Aktif' : 'Nonaktif',
                 'menu_type' => $student->allergies->isNotEmpty() ? 'Menu Khusus' : 'Reguler',
@@ -177,8 +192,13 @@ class StudentController extends Controller
         $validated = $request->validate([
             'nisn' => 'required|string|max:12|unique:students,nisn,'.$student->id,
             'name' => 'required|string|max:100',
+            'birth_date' => 'nullable|date|before_or_equal:today',
             'school_id' => 'required|exists:schools,id',
-            'class_name' => 'required|string|max:20',
+            'class_id' => [
+                'required',
+                'integer',
+                Rule::exists('classes', 'id')->where('school_id', $request->input('school_id')),
+            ],
             'recipient_status' => 'required|string',
             'menu_type' => 'nullable|string',
             'allergies' => 'nullable|string',
@@ -192,10 +212,13 @@ class StudentController extends Controller
             $student->update([
                 'nisn' => $validated['nisn'],
                 'name' => $validated['name'],
+                'birth_date' => array_key_exists('birth_date', $validated) ? $validated['birth_date'] : $student->birth_date,
                 'school_id' => $validated['school_id'],
-                'class_name' => $validated['class_name'],
+                'class_id' => $validated['class_id'],
                 'recipient_status' => $status,
             ]);
+
+            $student->load('schoolClass');
 
             $this->syncStudentAllergies($student, $request->input('allergies'), $request->input('menu_type'));
 
@@ -215,7 +238,7 @@ class StudentController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => "Data siswa \"{$student->name}\" berhasil diperbarui!",
-                'data' => $student->fresh(['school', 'allergies']),
+                'data' => $student->fresh(['school', 'schoolClass', 'allergies']),
             ]);
         }
 

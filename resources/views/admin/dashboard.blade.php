@@ -303,8 +303,8 @@
                                             @else
                                                 Baru saja
                                             @endif
-                                            @if($log->sppgUnit)
-                                                &bull; {{ $log->sppgUnit->code }}
+                                            @if($log->actor_label)
+                                                &bull; {{ $log->actor_label }}
                                             @endif
                                         </span>
                                     </span>

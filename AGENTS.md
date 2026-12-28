@@ -124,7 +124,7 @@ Before relying on a package's API, confirm its installed version:
 
 # SIM-MBG — Team & Agent Development Guidelines (Laravel Integration)
 
-Dokumen ini menjadi panduan kerja bersama seluruh anggota tim dan AI Agent dalam mengembangkan **SIM-MBG (Sistem Informasi Manajemen Makan Bergizi Gratis)** yang kini telah terintegrasi penuh dengan **Laravel 13**.
+Dokumen ini menjadi panduan kerja bersama seluruh anggota tim dan AI Agent dalam mengembangkan **SIM-MBG (Sistem Informasi Manajemen Makan Bergizi Gratis)** yang terintegrasi penuh dengan **Laravel 13**.
 
 ---
 
@@ -133,46 +133,50 @@ Dokumen ini menjadi panduan kerja bersama seluruh anggota tim dan AI Agent dalam
 **Project:** SIM-MBG (Sistem Informasi Manajemen Makan Bergizi Gratis)
 
 **Tech Stack:**
-- **Backend:** PHP 8.5, Laravel 13
-- **Database:** Relational Database (MySQL / MariaDB / SQLite) dengan Laravel Migrations & Seeders
+- **Backend:** PHP 8.5 (`^8.3`), Laravel 13 (`^13.17`), Locale `id`, Timezone `Asia/Makassar` (WITA)
+- **Database:** MySQL 8.0 / MariaDB (lokal & Docker) atau SQLite (`:memory:` untuk PHPUnit) dengan Laravel Migrations & Seeders
 - **Views:** Laravel Blade (`resources/views/**/*.blade.php`)
-- **Styling & Scripting:** Custom CSS3 (`public/css/`) & Vanilla JavaScript (`public/js/`) mengacu pada `DESIGN_SYSTEM.md`
+- **Styling & Scripting:** Custom CSS3 (`public/css/`) & Vanilla JavaScript (`public/js/`) mengacu pada `DESIGN_SYSTEM.md` *(Vite 8 & Tailwind CSS v4 tersedia di `package.json` untuk bundling bila dibutuhkan)*
+- **Container & Testing:** Docker / Docker Compose (`Dockerfile`, `docker-compose.yml`), PHPUnit 12, Laravel Pint
 
 Prinsip Utama:
-- Seluruh halaman utama dirender melalui **Laravel Route -> Controller -> Blade View**.
+- Seluruh halaman utama dirender melalui **Laravel Route -> Controller -> Blade View** dengan dukungan endpoint AJAX/JSON untuk aksi CRUD dan interaksi real-time.
 - Gunakan helper Laravel seperti `route('...')`, `asset('...')`, `@csrf`, dan `@auth` di dalam file Blade.
-- Jangan menambahkan framework CSS eksternal (seperti Bootstrap/Tailwind CDN) yang menimpa token desain di `public/css/` tanpa persetujuan tim.
+- Jangan menambahkan framework CSS eksternal (seperti Bootstrap/Tailwind CDN) yang menimpa token desain di `public/css/variables.css` tanpa persetujuan tim.
+- Gunakan timezone `Asia/Makassar` (WITA) dan locale Indonesia (`id`) secara konsisten (sudah diatur di `config/app.php` dan `AppServiceProvider`).
 
 ---
 
 ## 2. TEAM RESPONSIBILITY & MODULE OWNERSHIP
 
 ### Member 1 — Public & Authentication
-- **Controller:** `App\Http\Controllers\AuthController`, `App\Http\Controllers\DashboardController`
-- **Views:** `resources/views/index.blade.php`, `resources/views/auth/login.blade.php`, `resources/views/auth/register.blade.php`
+- **Controllers:** `App\Http\Controllers\LandingController`, `App\Http\Controllers\Auth\AuthController`, `App\Http\Controllers\DashboardController`
+- **Views:** `resources/views/index.blade.php`, `resources/views/auth/login.blade.php`, `resources/views/auth/register.blade.php`, `resources/views/auth/demo.blade.php`
 - **Assets:** `public/css/pages/landing.css`, `public/css/pages/login.css`, `public/js/pages/landing.js`, `public/js/pages/login.js`, `public/js/pages/register.js`
-- **Tanggung jawab:** Landing page, autentikasi multi-identitas (username/email/NISN), registrasi siswa, session management, dan redirect otomatis berdasarkan role (`/dashboard`).
+- **Routes:** `landing` (`/`), `login`, `demo`, `demo.login`, `register`, `logout`, `dashboard`
+- **Tanggung jawab:** Landing page dinamis, autentikasi multi-identitas (`username`/`email`/`NISN`), mode login demo cepat (`/demo`), integrasi registrasi siswa, session management, dan redirect otomatis berdasarkan role (`/dashboard`).
 
 ### Member 2 — Modul Siswa (Student)
-- **Controller:** `App\Http\Controllers\StudentDashboardController`
-- **Views:** `resources/views/student/dashboard.blade.php`, `menu.blade.php`, `history.blade.php`, `profile.blade.php`, `review.blade.php`
+- **Controllers:** `App\Http\Controllers\Student\{BaseStudentController, DashboardController, MenuController, HistoryController, ReviewController, ProfileController}`
+- **Views:** `resources/views/student/dashboard.blade.php`, `menu.blade.php`, `history.blade.php`, `profile.blade.php`
 - **Assets:** `public/css/pages/siswa.css`, `public/js/pages/siswa.js`
 - **Routes:** Prefix `/student/*` dengan nama rute `student.*` (middleware `auth`, `role:student,siswa`)
-- **Tanggung jawab:** Dashboard siswa, pemilihan paket makanan harian, pengecekan alergi siswa, riwayat pengambilan, profil alergi, dan ulasan makanan.
+- **Tanggung jawab:** Dashboard siswa & klaim pengambilan makanan, pemilihan/pembatalan paket menu harian, pengecekan konflik alergi siswa, riwayat & ulasan makanan (CRUD), serta pengelolaan profil, avatar, dan alergi.
 
 ### Member 3 — Modul SPPG
-- **Controller:** `App\Http\Controllers\SPPGDashboardController`
-- **Views:** `resources/views/sppg/dashboard.blade.php`, `menu.blade.php`, `selections.blade.php`, `review.blade.php`
+- **Controllers:** `App\Http\Controllers\SPPG\{BaseSppgController, DashboardController, MenuController, SelectionController, ReviewController}`
+- **Services & Commands:** `App\Services\DefaultMenuAssignmentService`, `App\Console\Commands\AssignDefaultMenusCommand` (`sppg:assign-default-menus`)
+- **Views:** `resources/views/sppg/dashboard.blade.php`, `menu.blade.php`, `selections.blade.php`, `review.blade.php`, `partials/day-tabs-nav.blade.php`
 - **Assets:** `public/css/pages/sppg.css`, `public/js/pages/sppg.js`
 - **Routes:** Prefix `/sppg/*` dengan nama rute `sppg.*` (middleware `auth`, `role:sppg,guru`)
-- **Tanggung jawab:** Dashboard operasional SPPG, manajemen siklus menu & makronutrisi, rekap pilihan/alergi siswa, dan evaluasi ulasan/audit gizi.
+- **Tanggung jawab:** Dashboard operasional & sinkronisasi distribusi SPPG, manajemen siklus menu (CRUD, toggle maks. 3 aktif/hari, set menu default), rekap/verifikasi pilihan & alergi siswa, penetapan otomatis menu default pasca cut-off, serta evaluasi ulasan & tanggapan dapur.
 
 ### Member 4 — Modul Admin
-- **Controller:** `App\Http\Controllers\AdminDashboardController`
+- **Controllers:** `App\Http\Controllers\Admin\{BaseAdminController, DashboardController, StudentController, SchoolController, SppgController, UserController}`
 - **Views:** `resources/views/admin/dashboard.blade.php`, `students.blade.php`, `schools.blade.php`, `sppg.blade.php`, `users.blade.php`
 - **Assets:** `public/css/pages/admin.css`, `public/js/pages/admin.js`
 - **Routes:** Prefix `/admin/*` dengan nama rute `admin.*` (middleware `auth`, `role:admin`)
-- **Tanggung jawab:** Dashboard eksekutif admin, manajemen master data siswa, sekolah, unit SPPG, dan akun pengguna.
+- **Tanggung jawab:** Dashboard eksekutif admin (KPI & log aktivitas), manajemen CRUD master data siswa, sekolah, unit SPPG, dan akun pengguna beserta pencatatan `ActivityLog`.
 
 ---
 
@@ -181,19 +185,61 @@ Prinsip Utama:
 ```text
 SIM-MBG/
 ├── app/
+│   ├── Console/Commands/
+│   │   └── AssignDefaultMenusCommand.php
 │   ├── Http/
 │   │   ├── Controllers/
-│   │   │   ├── AdminDashboardController.php
-│   │   │   ├── AuthController.php
+│   │   │   ├── Admin/
+│   │   │   │   ├── BaseAdminController.php
+│   │   │   │   ├── DashboardController.php
+│   │   │   │   ├── SchoolController.php
+│   │   │   │   ├── SppgController.php
+│   │   │   │   ├── StudentController.php
+│   │   │   │   └── UserController.php
+│   │   │   ├── Auth/
+│   │   │   │   └── AuthController.php
+│   │   │   ├── SPPG/
+│   │   │   │   ├── BaseSppgController.php
+│   │   │   │   ├── DashboardController.php
+│   │   │   │   ├── MenuController.php
+│   │   │   │   ├── ReviewController.php
+│   │   │   │   └── SelectionController.php
+│   │   │   ├── Student/
+│   │   │   │   ├── BaseStudentController.php
+│   │   │   │   ├── DashboardController.php
+│   │   │   │   ├── HistoryController.php
+│   │   │   │   ├── MenuController.php
+│   │   │   │   ├── ProfileController.php
+│   │   │   │   └── ReviewController.php
 │   │   │   ├── Controller.php
 │   │   │   ├── DashboardController.php
-│   │   │   ├── SPPGDashboardController.php
-│   │   │   └── StudentDashboardController.php
+│   │   │   └── LandingController.php
 │   │   └── Middleware/
 │   │       └── CheckRole.php
-│   └── Models/
-│       └── User.php
+│   ├── Models/
+│   │   ├── ActivityLog.php
+│   │   ├── Allergen.php
+│   │   ├── Announcement.php
+│   │   ├── Distribution.php
+│   │   ├── Holiday.php
+│   │   ├── Menu.php
+│   │   ├── MenuSchedule.php
+│   │   ├── MenuSelection.php
+│   │   ├── Pickup.php
+│   │   ├── School.php
+│   │   ├── SchoolFeedback.php
+│   │   ├── SppgStaff.php
+│   │   ├── SppgUnit.php
+│   │   ├── Student.php
+│   │   ├── StudentAllergy.php
+│   │   ├── StudentReview.php
+│   │   └── User.php
+│   ├── Providers/
+│   │   └── AppServiceProvider.php
+│   └── Services/
+│       └── DefaultMenuAssignmentService.php
 ├── database/
+│   ├── factories/
 │   ├── migrations/
 │   └── seeders/
 │       ├── DatabaseSeeder.php
@@ -201,21 +247,23 @@ SIM-MBG/
 │       ├── SppgSeeder.php
 │       ├── UserSeeder.php
 │       ├── SppgUnitSeeder.php
-│       ├── SchoolSeeder.php
-│       ├── StudentSeeder.php
 │       ├── AllergenSeeder.php
 │       ├── MenuSeeder.php
+│       ├── HolidaySeeder.php
+│       ├── SchoolSeeder.php
+│       ├── SppgStaffSeeder.php
+│       ├── StudentSeeder.php
 │       ├── MenuAllergenSeeder.php
 │       ├── MenuScheduleSeeder.php
-│       ├── MenuSelectionSeeder.php
-│       ├── StudentAllergySeeder.php
 │       ├── DistributionSeeder.php
-│       ├── PickupSeeder.php
-│       ├── StudentReviewSeeder.php
+│       ├── ActivityLogSeeder.php
+│       ├── AnnouncementSeeder.php
 │       ├── SchoolFeedbackSeeder.php
 │       ├── KitchenAuditSeeder.php
-│       ├── AnnouncementSeeder.php
-│       └── ActivityLogSeeder.php
+│       ├── StudentAllergySeeder.php
+│       ├── MenuSelectionSeeder.php
+│       ├── PickupSeeder.php
+│       └── StudentReviewSeeder.php
 ├── public/
 │   ├── assets/
 │   │   ├── icons/
@@ -246,26 +294,44 @@ SIM-MBG/
 │       ├── index.blade.php
 │       ├── auth/
 │       │   ├── login.blade.php
-│       │   └── register.blade.php
+│       │   ├── register.blade.php
+│       │   └── demo.blade.php
 │       ├── student/
 │       │   ├── dashboard.blade.php
 │       │   ├── menu.blade.php
 │       │   ├── history.blade.php
-│       │   ├── profile.blade.php
-│       │   └── review.blade.php
+│       │   └── profile.blade.php
 │       ├── sppg/
 │       │   ├── dashboard.blade.php
 │       │   ├── menu.blade.php
 │       │   ├── selections.blade.php
-│       │   └── review.blade.php
+│       │   ├── review.blade.php
+│       │   └── partials/
+│       │       └── day-tabs-nav.blade.php
 │       └── admin/
 │           ├── dashboard.blade.php
 │           ├── students.blade.php
 │           ├── schools.blade.php
 │           ├── sppg.blade.php
 │           └── users.blade.php
-└── routes/
-    └── web.php
+├── routes/
+│   ├── web.php
+│   └── console.php
+├── tests/
+│   ├── Feature/
+│   │   ├── AdminDashboardTest.php
+│   │   ├── AdminSchoolTest.php
+│   │   ├── AdminSppgTest.php
+│   │   ├── AdminStudentTest.php
+│   │   ├── AdminUserTest.php
+│   │   ├── SPPGDashboardTest.php
+│   │   ├── StudentDashboardTest.php
+│   │   ├── StudentHistoryTest.php
+│   │   ├── StudentMenuTest.php
+│   │   └── StudentProfileTest.php
+│   └── Unit/
+├── Dockerfile
+└── docker-compose.yml
 ```
 
 ---
@@ -282,16 +348,18 @@ Selalu gunakan helper `asset()` agar path tidak rusak di sub-route:
 ```
 
 ### 4.2 Navigasi & Named Routes
-Utamakan penggunaan `route()` dibandingkan URL hardcoded atau link `.html` lama:
+Selalu gunakan `route()` dibandingkan URL hardcoded atau link `.html` lama:
 ```blade
+<a href="{{ route('landing') }}">Beranda</a>
 <a href="{{ route('student.dashboard') }}">Dashboard</a>
 <a href="{{ route('student.menu') }}">Pilih Menu</a>
 ```
-*(Catatan: `routes/web.php` tetap menyediakan rute redirect kompatibilitas untuk URL `.html` lama agar transisi berjalan mulus).*
 
-### 4.3 Keamanan Form & Request
-- Setiap form `POST`/`PUT`/`DELETE` di Blade wajib menyertakan `@csrf`.
+### 4.3 Keamanan Form, Request, & Global View Data
+- Setiap form `POST`/`PUT`/`DELETE` di Blade wajib menyertakan `@csrf` (dan `@method('PUT')` / `@method('DELETE')` bila diperlukan).
+- Untuk permintaan AJAX (`fetch`), kirim header `X-CSRF-TOKEN` dari meta tag CSRF.
 - Gunakan middleware `auth` dan `role:...` (`App\Http\Middleware\CheckRole`) untuk membatasi akses antar peran.
+- `AppServiceProvider` menyuntikkan variabel global `serverTime`, `isCutoffExpired`, dan `cutoffRemainingSeconds` (zona waktu `Asia/Makassar`) ke semua view melalui view composer.
 
 ---
 
@@ -299,20 +367,20 @@ Utamakan penggunaan `route()` dibandingkan URL hardcoded atau link `.html` lama:
 
 - Jangan mengubah tabel secara manual di database lokal tanpa membuat atau memperbarui file **Migration** di `database/migrations/`.
 - Gunakan `php artisan migrate:fresh --seed` untuk mereset dan mengisi ulang database dengan data sampel yang terhubung secara relasional.
-- Urutan eksekusi seeder diatur di `DatabaseSeeder.php` mengikuti hierarki foreign key:
-  1. Master Induk (`AdminSeeder`, `SppgSeeder`, `UserSeeder`, `SppgUnitSeeder`, `AllergenSeeder`, `MenuSeeder`)
-  2. Entitas Tingkat 1 (`SchoolSeeder`, `SppgStaffSeeder`)
-  3. Entitas Tingkat 2 (`StudentSeeder`, `MenuAllergenSeeder`, `MenuScheduleSeeder`, `DistributionSeeder`, `ActivityLogSeeder`, `AnnouncementSeeder`, `SchoolFeedbackSeeder`, `KitchenAuditSeeder`)
-  4. Entitas Tingkat 3 (`StudentAllergySeeder`, `MenuSelectionSeeder`, `PickupSeeder`, `StudentReviewSeeder`)
+- Urutan eksekusi 21 seeder diatur di `DatabaseSeeder.php` mengikuti hierarki foreign key:
+  1. **Master Induk:** `AdminSeeder`, `SppgSeeder`, `UserSeeder`, `SppgUnitSeeder`, `AllergenSeeder`, `MenuSeeder`, `HolidaySeeder`
+  2. **Entitas Tingkat 1:** `SchoolSeeder`, `SppgStaffSeeder`
+  3. **Entitas Tingkat 2:** `StudentSeeder`, `MenuAllergenSeeder`, `MenuScheduleSeeder`, `DistributionSeeder`, `ActivityLogSeeder`, `AnnouncementSeeder`, `SchoolFeedbackSeeder`, `KitchenAuditSeeder`
+  4. **Entitas Tingkat 3:** `StudentAllergySeeder`, `MenuSelectionSeeder`, `PickupSeeder`, `StudentReviewSeeder`
 
 ---
 
 ## 6. FRONTEND & DESIGN SYSTEM CONVENTIONS
 
-1. **Source of Truth Desain**: Mengacu pada [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) (hasil audit Figma SIM-MBG).
+1. **Source of Truth Desain**: Mengacu pada [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) (hasil audit Figma SIM-MBG beserta catatan implementasi Laravel).
 2. **CSS Rules**:
-   - Hindari inline style (`style="..."`); gunakan class dengan penamaan `kebab-case` yang deskriptif.
-   - Simpan token warna (`--color-primary: #297373`, `--color-bg: #FAFAF9`, `--color-accent: #FF8552`, `--color-secondary: #85FFC7`, `--color-text: #39393A`) di `public/css/variables.css`.
+   - Hindari inline style baru (`style="..."`); gunakan class dengan penamaan `kebab-case` yang deskriptif di file CSS halaman terkait.
+   - Simpan dan gunakan token desain di `public/css/variables.css` (`--color-primary: #297373`, `--color-bg: #FAFAF9`, `--color-accent: #FF8552`, `--color-secondary: #85FFC7`, `--color-text: #39393A`, skala tipografi, spacing, radius, dan shadow).
    - File bersama (`variables.css`, `global.css`, `components.css`, `layout.css`, `main.js`) hanya boleh diubah dengan koordinasi tim.
 3. **JavaScript Rules**:
    - Gunakan `camelCase` untuk variabel dan fungsi.
@@ -327,6 +395,7 @@ Utamakan penggunaan `route()` dibandingkan URL hardcoded atau link `.html` lama:
 3. Jalankan `vendor/bin/pint --dirty` setelah memodifikasi file PHP.
 4. Pastikan sebelum push:
    - `[ ]` `php artisan migrate:fresh --seed` berjalan tanpa error.
-   - `[ ]` Rute halaman terkait dapat diakses (`php artisan route:list`).
+   - `[ ]` `php artisan test --compact` lulus untuk fitur yang disentuh.
+   - `[ ]` Rute halaman terkait terdaftar dan dapat diakses (`php artisan route:list`).
    - `[ ]` Tidak ada error PHP/Blade maupun error di browser console.
    - `[ ]` Asset CSS, JS, dan gambar tampil dengan benar melalui `asset()`.

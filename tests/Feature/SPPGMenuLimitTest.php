@@ -7,6 +7,8 @@ use App\Models\MenuSchedule;
 use App\Models\SppgUnit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SPPGMenuLimitTest extends TestCase
@@ -94,6 +96,82 @@ class SPPGMenuLimitTest extends TestCase
             ]);
 
         $this->assertSame(3, MenuSchedule::where('sppg_id', $sppg->id)->whereDate('date', today())->active()->count());
+    }
+
+    public function test_sppg_can_store_menu_with_uploaded_image_in_public_storage(): void
+    {
+        $this->withoutMiddleware();
+        Storage::fake('public');
+
+        $user = $this->createSppgUser();
+        $this->createSppgUnit();
+
+        $file = UploadedFile::fake()->create('menu.jpg', 100, 'image/jpeg');
+
+        $response = $this->actingAs($user)->post(route('sppg.menu.store'), [
+            'name' => 'Paket Ayam Storage',
+            'desc' => 'Nasi, Ayam, Sayur',
+            'kcal' => 620,
+            'cat' => 'reguler',
+            'date' => today()->toDateString(),
+            'image' => $file,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'menu' => [
+                    'name' => 'Paket Ayam Storage',
+                ],
+            ]);
+
+        $menu = Menu::where('name', 'Paket Ayam Storage')->firstOrFail();
+        $this->assertStringStartsWith('menus/', (string) $menu->image);
+        Storage::disk('public')->assertExists($menu->image);
+        $this->assertStringContainsString('/storage/menus/', $menu->image_url);
+    }
+
+    public function test_sppg_can_delete_menu_and_its_uploaded_image(): void
+    {
+        $this->withoutMiddleware();
+        Storage::fake('public');
+
+        $user = $this->createSppgUser();
+        $sppg = $this->createSppgUnit();
+
+        $imagePath = UploadedFile::fake()->create('delete-me.jpg', 100, 'image/jpeg')->store('menus', 'public');
+        $menu = Menu::create([
+            'name' => 'Paket Hapus Test',
+            'description' => 'Nasi, Ikan',
+            'category' => 'regular',
+            'calories' => 600,
+            'carbs' => 65,
+            'protein' => 25,
+            'fat' => 15,
+            'fiber' => 6.0,
+            'image' => $imagePath,
+            'is_active' => true,
+        ]);
+
+        MenuSchedule::create([
+            'menu_id' => $menu->id,
+            'sppg_id' => $sppg->id,
+            'date' => today()->toDateString(),
+            'cycle' => 'Minggu '.today()->weekOfYear,
+            'cutoff_time' => '20:00:00',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($user)->deleteJson(route('sppg.menu.destroy', $menu->id));
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+            ]);
+
+        $this->assertDatabaseMissing('menus', ['id' => $menu->id]);
+        $this->assertDatabaseMissing('menu_schedules', ['menu_id' => $menu->id]);
+        Storage::disk('public')->assertMissing($imagePath);
     }
 
     private function createSppgUnit(): SppgUnit

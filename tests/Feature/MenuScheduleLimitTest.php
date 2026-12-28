@@ -151,6 +151,100 @@ class MenuScheduleLimitTest extends TestCase
         $response->assertDontSee($menus[4]->name);
     }
 
+    public function test_student_menu_page_displays_exact_count_when_fewer_than_three_menus_are_active(): void
+    {
+        $sppg = $this->createSppgUnit('SPPG-TEST-04');
+        $user = $this->createStudentUser($sppg, '50101011', 'siswa_uji_02', '0011223345');
+        $menus = $this->createMenus(4);
+        $tomorrow = today()->addDay()->toDateString();
+
+        // Kasus 0 menu aktif: tidak boleh membuat jadwal otomatis atau mengisi menu lain
+        $zeroResponse = $this->actingAs($user)->get(route('student.menu', ['date' => $tomorrow]));
+        $zeroResponse->assertStatus(200);
+        $zeroResponse->assertSee('Tersedia 0 Menu');
+        $zeroResponse->assertSee('Tidak Ada Menu Tersedia');
+        $zeroResponse->assertDontSee($menus[0]->name);
+        $this->assertSame(
+            0,
+            MenuSchedule::where('sppg_id', $sppg->id)->whereDate('date', $tomorrow)->count()
+        );
+
+        // Kasus 1 menu aktif: hanya menampilkan 1 kartu dengan kelas grid 1 kolom terpusat
+        MenuSchedule::create([
+            'menu_id' => $menus[0]->id,
+            'sppg_id' => $sppg->id,
+            'date' => $tomorrow,
+            'cycle' => 'Minggu 1',
+            'cutoff_time' => '20:00:00',
+            'is_active' => true,
+        ]);
+        MenuSchedule::create([
+            'menu_id' => $menus[1]->id,
+            'sppg_id' => $sppg->id,
+            'date' => $tomorrow,
+            'cycle' => 'Minggu 1',
+            'cutoff_time' => '20:00:00',
+            'is_active' => false,
+        ]);
+
+        $oneResponse = $this->actingAs($user)->get(route('student.menu', ['date' => $tomorrow]));
+        $oneResponse->assertStatus(200);
+        $oneResponse->assertSee('Tersedia 1 Menu');
+        $oneResponse->assertSee('menu-cards-grid--count-1');
+        $oneResponse->assertSee($menus[0]->name);
+        $oneResponse->assertDontSee($menus[1]->name);
+        $oneResponse->assertDontSee($menus[2]->name);
+
+        // Kasus 2 menu aktif: hanya menampilkan 2 kartu dengan kelas grid 2 kolom terpusat
+        MenuSchedule::where('sppg_id', $sppg->id)
+            ->where('menu_id', $menus[1]->id)
+            ->whereDate('date', $tomorrow)
+            ->update(['is_active' => true]);
+
+        $twoResponse = $this->actingAs($user)->get(route('student.menu', ['date' => $tomorrow]));
+        $twoResponse->assertStatus(200);
+        $twoResponse->assertSee('Tersedia 2 Menu');
+        $twoResponse->assertSee('menu-cards-grid--count-2');
+        $twoResponse->assertSee($menus[0]->name);
+        $twoResponse->assertSee($menus[1]->name);
+        $twoResponse->assertDontSee($menus[2]->name);
+        $twoResponse->assertDontSee($menus[3]->name);
+    }
+
+    private function createStudentUser(SppgUnit $sppg, string $npsn, string $username, string $nisn): User
+    {
+        $school = School::create([
+            'npsn' => $npsn,
+            'name' => 'SMPN Test '.$npsn,
+            'education_level' => 'SMP',
+            'district' => 'Denpasar Barat',
+            'city' => 'Denpasar',
+            'sppg_id' => $sppg->id,
+            'status' => 'active',
+        ]);
+
+        $user = User::create([
+            'username' => $username,
+            'email' => "{$username}@example.test",
+            'password_hash' => bcrypt('password'),
+            'full_name' => 'Siswa '.$username,
+            'role' => 'student',
+            'institution' => $school->name,
+            'status' => 'active',
+        ]);
+
+        Student::create([
+            'user_id' => $user->id,
+            'nisn' => $nisn,
+            'name' => 'Siswa '.$username,
+            'school_id' => $school->id,
+            'class_name' => '8A',
+            'recipient_status' => 'active',
+        ]);
+
+        return $user;
+    }
+
     private function createSppgUnit(string $code): SppgUnit
     {
         return SppgUnit::create([

@@ -123,10 +123,16 @@ Before relying on a package's API, confirm its installed version:
 ## SIM-MBG Project Context
 
 - **Application**: SIM-MBG (Sistem Informasi Manajemen Makan Bergizi Gratis)
-- **Framework**: Laravel 13 on PHP 8.5
-- **Roles & Middleware**: Role-based access control via `App\Http\Middleware\CheckRole` (`role:admin`, `role:sppg,guru`, `role:student,siswa`).
+- **Framework & Runtime**: Laravel 13 (`^13.17`) on PHP 8.5 (`^8.3`), locale `id`, timezone `Asia/Makassar` (WITA)
+- **Roles & Middleware**: Role-based access control via `App\Http\Middleware\CheckRole` (aliased as `role`: `role:admin`, `role:sppg,guru`, `role:student,siswa`). Single gateway redirect at `/dashboard` (`DashboardController@index`) plus passwordless demo quick-login at `/demo` (`Auth\AuthController`).
+- **Architecture**:
+  - **Controllers**: Modular namespaces under `app/Http/Controllers/`: `Auth/AuthController`, `Admin/{BaseAdmin,Dashboard,School,Sppg,Student,User}Controller`, `SPPG/{BaseSppg,Dashboard,Menu,Review,Selection}Controller`, `Student/{BaseStudent,Dashboard,History,Menu,Profile,Review}Controller`, plus `LandingController` and `DashboardController`.
+  - **Models**: 17 Eloquent models under `app/Models/` (`User`, `Student`, `School`, `SppgUnit`, `SppgStaff`, `Menu`, `Allergen`, `MenuSchedule`, `MenuSelection`, `StudentAllergy`, `Distribution`, `Pickup`, `StudentReview`, `SchoolFeedback`, `Announcement`, `ActivityLog`, `Holiday`).
+  - **Services & Console**: `App\Services\DefaultMenuAssignmentService` and `App\Console\Commands\AssignDefaultMenusCommand` (`sppg:assign-default-menus`), scheduled every 5 minutes in `routes/console.php`.
+  - **Global View Data**: `AppServiceProvider` sets Carbon locale to `id` and shares `serverTime`, `isCutoffExpired`, and `cutoffRemainingSeconds` (`Asia/Makassar`) with all views.
 - **Views & Static Assets**:
-  - Blade views live in `resources/views/` (`index.blade.php`, `auth/*`, `student/*`, `sppg/*`, `admin/*`).
+  - Blade views live in `resources/views/` (`index.blade.php`, `auth/{login,register,demo}.blade.php`, `student/{dashboard,menu,history,profile}.blade.php`, `sppg/{dashboard,menu,selections,review}.blade.php`, `sppg/partials/day-tabs-nav.blade.php`, `admin/{dashboard,students,schools,sppg,users}.blade.php`).
   - Modular CSS (`public/css/`) and Vanilla JS (`public/js/`) along with SVG/image assets (`public/assets/`) are served from `public/`.
-- **Database**: 18 migrations in `database/migrations/` and 19 seeders orchestrated by `Database\Seeders\DatabaseSeeder`.
+- **Database**: Relational migrations in `database/migrations/` and 21 seeders orchestrated by `Database\Seeders\DatabaseSeeder`.
+- **Docker & Testing**: `Dockerfile` (PHP 8.5 + Apache) & `docker-compose.yml` (`app` on `:8001`, MySQL 8.0 `db` on `:3307`); PHPUnit 12 feature tests in `tests/Feature/` running on SQLite `:memory:` via `phpunit.xml`.
 - **Reference Docs**: See `README.md`, `AGENTS.md`, and `DESIGN_SYSTEM.md`.

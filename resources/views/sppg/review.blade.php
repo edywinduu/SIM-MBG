@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="{{ asset('css/global.css') }}">
     <link rel="stylesheet" href="{{ asset('css/components.css') }}">
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pages/sppg.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pages/sppg.css') }}?v={{ filemtime(public_path('css/pages/sppg.css')) }}">
 </head>
 <body id="sppgReviewPage">
     <div class="ambient-decorations" aria-hidden="true">
@@ -73,13 +73,8 @@
         <div class="container">
             <section class="sppg-page-head">
                 <div>
-                    <div class="sppg-eyebrow"><span class="pill pill-green">? Layer 3 • Modul SPPG</span><span>Periode Distribusi: Oktober 2026</span></div>
                     <h1 class="sppg-title">Review & Evaluasi Kepuasan Menu MBG</h1>
                     <p class="sppg-sub">Umpan balik komprehensif dari sekolah mitra, pengawas UKS, dan audit konsumsi gizi harian.</p>
-                </div>
-                <div class="sppg-actions">
-                    <select class="sppg-select" aria-label="Periode"><option>Oktober 2026</option><option>September 2026</option></select>
-                    <button type="button" class="btn btn-primary btn-sm" data-toast="Menyiapkan laporan audit gizi..."><span class="material-symbols-outlined" style="font-size:18px;">download</span><span>Unduh Laporan Audit Gizi</span></button>
                 </div>
             </section>
 
@@ -99,6 +94,7 @@
                 'targetDate' => $targetDate ?? today(),
                 'heading' => 'Jadwal Evaluasi & Ulasan Harian',
                 'subtitle' => 'Pilih tanggal untuk melihat ulasan siswa terhadap menu pada hari tersebut.',
+                'enableDateNavigation' => true,
             ])
 
             <div class="sppg-review-grid">
@@ -147,6 +143,6 @@
         window.SPPG_TARGET_DATE_LABEL = "{{ $targetDateFormatted ?? today()->translatedFormat('l, d F Y') }}";
     </script>
     <script src="{{ asset('js/main.js') }}"></script>
-    <script src="{{ asset('js/pages/sppg.js') }}"></script>
+    <script src="{{ asset('js/pages/sppg.js') }}?v={{ filemtime(public_path('js/pages/sppg.js')) }}"></script>
 </body>
 </html>

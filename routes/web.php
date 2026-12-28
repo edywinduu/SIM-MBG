@@ -38,6 +38,8 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/demo', [AuthController::class, 'showDemo'])->name('demo');
 Route::post('/demo/login', [AuthController::class, 'demoLogin'])->name('demo.login');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/register/verify', [AuthController::class, 'verifyStudentIdentity'])->name('register.verify');
+Route::post('/register', [AuthController::class, 'register']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware(['auth'])->group(function () {
@@ -59,6 +61,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/schools/{id}', [AdminSchoolController::class, 'show'])->name('schools.show');
         Route::put('/schools/{id}', [AdminSchoolController::class, 'update'])->name('schools.update');
         Route::delete('/schools/{id}', [AdminSchoolController::class, 'destroy'])->name('schools.destroy');
+        Route::get('/schools/{id}/classes', [AdminSchoolController::class, 'classes'])->name('schools.classes.index');
+        Route::post('/schools/{id}/classes', [AdminSchoolController::class, 'storeClass'])->name('schools.classes.store');
+        Route::delete('/schools/{id}/classes/{classId}', [AdminSchoolController::class, 'destroyClass'])->name('schools.classes.destroy');
 
         Route::get('/sppg', [AdminSppgController::class, 'index'])->name('sppg');
         Route::post('/sppg', [AdminSppgController::class, 'store'])->name('sppg.store');
@@ -93,6 +98,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/menu', [SppgMenuController::class, 'index'])->name('menu');
         Route::post('/menu', [SppgMenuController::class, 'store'])->name('menu.store');
         Route::put('/menu/{id}', [SppgMenuController::class, 'update'])->name('menu.update');
+        Route::delete('/menu/{id}', [SppgMenuController::class, 'destroy'])->name('menu.destroy');
         Route::post('/menu/{id}/toggle', [SppgMenuController::class, 'toggle'])->name('menu.toggle');
         Route::post('/menu/{id}/default', [SppgMenuController::class, 'setDefault'])->name('menu.default');
 
@@ -118,12 +124,14 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/pickup/claim', [StudentDashboardController::class, 'claimPickup'])->name('pickup.claim');
         Route::get('/menu', [StudentMenuController::class, 'index'])->name('menu');
         Route::post('/menu/select', [StudentMenuController::class, 'select'])->name('menu.select');
+        Route::post('/menu/cancel', [StudentMenuController::class, 'cancel'])->name('menu.cancel');
         Route::get('/history', [StudentHistoryController::class, 'index'])->name('history');
         Route::post('/review/save', [StudentReviewController::class, 'save'])->name('review.save');
         Route::delete('/review/{id}', [StudentReviewController::class, 'destroy'])->name('review.delete');
         Route::get('/profile', [StudentProfileController::class, 'index'])->name('profile');
         Route::post('/profile/allergies', [StudentProfileController::class, 'updateAllergies'])->name('profile.allergies');
         Route::post('/profile/name', [StudentProfileController::class, 'updateName'])->name('profile.name');
+        Route::post('/profile/username', [StudentProfileController::class, 'updateUsername'])->name('profile.username');
         Route::post('/profile/avatar', [StudentProfileController::class, 'updateAvatar'])->name('profile.avatar');
         Route::get('/review', [StudentHistoryController::class, 'review'])->name('review');
     });

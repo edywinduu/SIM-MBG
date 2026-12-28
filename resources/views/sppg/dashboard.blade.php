@@ -23,7 +23,7 @@
         <div class="ambient-ellipse-accent"></div>
     </div>
 
-    
+
     <header class="main-header">
         <div class="container nav-container">
             <a href="{{ route('sppg.dashboard') }}" class="student-navbar-brand sppg-brand" aria-label="SIM-MBG SPPG Dashboard">
@@ -79,27 +79,8 @@
                         <span id="todayDate">–</span> • Satuan Pelayanan Gizi Wilayah Denpasar & Badung
                     </p>
                 </div>
-                <div class="sppg-actions">
-                    <select class="sppg-select" id="periodSelect" aria-label="Pilih periode">
-                        <option>Oktober 2026</option>
-                        <option>September 2026</option>
-                        <option>Agustus 2026</option>
-                    </select>
-                    <button type="button" class="btn btn-secondary btn-sm" id="syncBtn">
-                        <span class="material-symbols-outlined" style="font-size:18px;">sync</span><span>Sinkron</span>
-                    </button>
-                </div>
             </section>
 
-            <section class="sppg-panel sppg-announce">
-                <div class="sppg-ico ico-orange"><span class="material-symbols-outlined">notifications_active</span></div>
-                <div class="sppg-announce-body">
-                    <div><span class="pill pill-orange">PENGUMUMAN SPPG</span> <small class="text-muted">{{ $announcement?->created_at ? $announcement->created_at->format('H:i').' WITA' : '07:30 WITA' }}</small></div>
-                    <h3>{{ $announcement?->title ?? 'Jadwal Distribusi Menu MBG' }}</h3>
-                    <p>{{ $announcement?->content ?? 'Periode Oktober 2026 sedang berjalan aktif sesuai standar AKG Nasional.' }}</p>
-                </div>
-                <a href="#" class="sppg-link" data-toast="Membuka Pedoman Siklus...">Lihat Pedoman Siklus <span class="material-symbols-outlined">chevron_right</span></a>
-            </section>
 
             <section class="sppg-kpi-grid">
                 <article class="sppg-kpi">
@@ -157,7 +138,7 @@
                     </div>
                     @if ($todayMenu)
                         <div class="sppg-today-img">
-                            <img src="{{ $todayMenu->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80' }}" alt="{{ $todayMenu->name }}" loading="lazy">
+                            <img src="{{ $todayMenu->image_url }}" alt="{{ $todayMenu->name }}" loading="lazy">
                             <div class="sppg-today-cap">
                                 <small>{{ match ($todayMenu->category) { 'special' => 'PAKET MENU SPESIAL', 'backup' => 'PAKET MENU CADANGAN', default => 'PAKET MENU STANDAR' } }}</small>
                                 <strong>{{ $todayMenu->name }}</strong>
@@ -213,12 +194,6 @@
                     <span class="text-muted" id="schoolInfo"></span>
                     <div class="sppg-pagination" id="schoolPagination"></div>
                 </div>
-            </section>
-
-            <section class="sppg-help-bar">
-                <span class="material-symbols-outlined">help</span>
-                <span>Membutuhkan penyesuaian porsi khusus alergi atau siswa berkebutuhan nutrisi klinis? Buka modul Manajemen Siswa SPPG.</span>
-                <a href="{{ route('sppg.selections') }}" class="sppg-link sm">Buka Manajemen Siswa <span class="material-symbols-outlined">open_in_new</span></a>
             </section>
         </div>
     </main>

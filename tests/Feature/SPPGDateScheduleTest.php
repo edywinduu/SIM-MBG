@@ -6,6 +6,7 @@ use App\Models\Menu;
 use App\Models\MenuSchedule;
 use App\Models\MenuSelection;
 use App\Models\School;
+use App\Models\SchoolClass;
 use App\Models\SppgUnit;
 use App\Models\Student;
 use App\Models\User;
@@ -93,11 +94,15 @@ class SPPGDateScheduleTest extends TestCase
             'sppg_id' => $sppg->id,
             'status' => 'active',
         ]);
+        $schoolClass = SchoolClass::create([
+            'school_id' => $school->id,
+            'name' => 'VII-A',
+        ]);
         $student = Student::create([
             'nisn' => '0089991111',
             'name' => 'Putu Test',
             'school_id' => $school->id,
-            'class_name' => 'VII-A',
+            'class_id' => $schoolClass->id,
             'recipient_status' => 'active',
         ]);
         $menu = Menu::create([

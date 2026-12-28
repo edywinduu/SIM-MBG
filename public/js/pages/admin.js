@@ -400,8 +400,10 @@ function initStudentsPage() {
             document.getElementById('studentFormId').value = student.id;
             document.getElementById('studentFormNisn').value = student.nisn;
             document.getElementById('studentFormName').value = student.name;
+            const birthDateInput = document.getElementById('studentFormBirthDate');
+            if (birthDateInput) birthDateInput.value = student.birth_date || '';
             document.getElementById('studentFormSchool').value = student.school_id;
-            document.getElementById('studentFormClass').value = student.class_name;
+            filterStudentClassOptions(student.school_id, student.class_id);
             document.getElementById('studentFormMenuType').value = student.menu_type;
             document.getElementById('studentFormAllergies').value = student.allergies;
             document.getElementById('studentFormStatus').value = student.recipient_status;
@@ -428,18 +430,69 @@ function initStudentsPage() {
     });
   }
 
+  const studentSchoolSelect = document.getElementById('studentFormSchool');
+  const studentClassSelect = document.getElementById('studentFormClass');
+  const allClassOptions = studentClassSelect
+    ? Array.from(studentClassSelect.querySelectorAll('option[data-school-id]')).map((opt) => ({
+        id: opt.value,
+        schoolId: opt.dataset.schoolId,
+        name: opt.textContent,
+      }))
+    : [];
+
+  function filterStudentClassOptions(schoolId, selectedClassId = '') {
+    if (!studentClassSelect) return;
+
+    const targetSchoolId = String(schoolId || '');
+    const filtered = targetSchoolId
+      ? allClassOptions.filter((item) => String(item.schoolId) === targetSchoolId)
+      : [];
+
+    studentClassSelect.innerHTML = '';
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.disabled = true;
+    placeholder.selected = !selectedClassId;
+    placeholder.textContent = targetSchoolId
+      ? (filtered.length > 0 ? 'Pilih Kelas' : 'Belum ada kelas untuk sekolah ini')
+      : 'Pilih Sekolah Terlebih Dahulu';
+    studentClassSelect.appendChild(placeholder);
+
+    filtered.forEach((item) => {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.dataset.schoolId = item.schoolId;
+      opt.textContent = item.name;
+      if (String(selectedClassId) === String(item.id)) {
+        opt.selected = true;
+      }
+      studentClassSelect.appendChild(opt);
+    });
+  }
+
+  if (studentSchoolSelect && studentClassSelect) {
+    studentSchoolSelect.addEventListener('change', () => {
+      filterStudentClassOptions(studentSchoolSelect.value, '');
+    });
+    filterStudentClassOptions(studentSchoolSelect.value, '');
+  }
+
   if (modalForm) {
     modalForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const nisn = document.getElementById('studentFormNisn').value.trim();
       const name = document.getElementById('studentFormName').value.trim();
+      const birthDateEl = document.getElementById('studentFormBirthDate');
+      const birthDate = birthDateEl ? birthDateEl.value.trim() : '';
       const schoolId = Number(document.getElementById('studentFormSchool').value);
-      const studentClass = document.getElementById('studentFormClass').value.trim();
+      const classId = Number(document.getElementById('studentFormClass').value);
       const menuType = document.getElementById('studentFormMenuType').value;
       const allergies = document.getElementById('studentFormAllergies').value.trim();
       const status = document.getElementById('studentFormStatus').value;
 
-      if (!nisn || !name || !schoolId || !studentClass) {
+      const isEdit = Boolean(state.activeEditId);
+
+      if (!nisn || !name || (!isEdit && !birthDate) || !schoolId || !classId) {
         showToast('Mohon lengkapi seluruh field wajib!', 'error');
         return;
       }
@@ -447,14 +500,14 @@ function initStudentsPage() {
       const payload = {
         nisn,
         name,
+        birth_date: birthDate || null,
         school_id: schoolId,
-        class_name: studentClass,
+        class_id: classId,
         menu_type: menuType,
         allergies,
         recipient_status: status,
       };
 
-      const isEdit = Boolean(state.activeEditId);
       const url = isEdit ? `/admin/students/${state.activeEditId}` : '/admin/students';
       const method = isEdit ? 'PUT' : 'POST';
 
@@ -593,7 +646,10 @@ function initSchoolsPage() {
               <div class="cell-sub">Kec. ${escapeHtml(sch.district)}</div>
             </td>
             <td>
-              <span class="badge badge-primary">${Number(sch.students_count || 0).toLocaleString('id-ID')} Siswa</span>
+              <div class="school-badges-stack">
+                <span class="badge badge-primary">${Number(sch.students_count || 0).toLocaleString('id-ID')} Siswa</span>
+                <span class="badge badge-secondary school-classes-badge" data-school-classes-count="${sch.id}">${Number(sch.classes_count || 0).toLocaleString('id-ID')} Kelas</span>
+              </div>
             </td>
             <td>
               <div class="cell-title" style="font-size: 13px;">${escapeHtml(sppgName)}</div>
@@ -601,6 +657,9 @@ function initSchoolsPage() {
             <td><span class="badge-status ${statusClass}">${statusLabel}</span></td>
             <td class="col-actions">
               <div class="btn-action-group">
+                <button type="button" class="btn-icon-action" data-classes-id="${sch.id}" data-school-name="${escapeHtml(sch.name)}" title="Kelola Kelas">
+                  <span class="material-symbols-outlined" style="font-size: 18px;">meeting_room</span>
+                </button>
                 <button type="button" class="btn-icon-action" data-edit-id="${sch.id}" title="Edit Sekolah">
                   <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
                 </button>
@@ -688,6 +747,14 @@ function initSchoolsPage() {
 
   if (tableBody) {
     tableBody.addEventListener('click', async (e) => {
+      const classesBtn = e.target.closest('[data-classes-id]');
+      if (classesBtn) {
+        const id = Number(classesBtn.dataset.classesId);
+        const schoolName = classesBtn.dataset.schoolName || 'Sekolah Mitra';
+        openSchoolClassesModal(id, schoolName);
+        return;
+      }
+
       const editBtn = e.target.closest('[data-edit-id]');
       if (editBtn) {
         const id = Number(editBtn.dataset.editId);
@@ -729,6 +796,154 @@ function initSchoolsPage() {
         const schoolNpsn = deleteBtn.dataset.schoolNpsn || '-';
         document.getElementById('deleteSchoolName').textContent = `${schoolName} (NPSN: ${schoolNpsn})`;
         openModal('modalDeleteSchool');
+      }
+    });
+  }
+
+  const schoolClassForm = document.getElementById('schoolClassForm');
+  const schoolClassNameInput = document.getElementById('schoolClassNameInput');
+  const schoolClassesList = document.getElementById('schoolClassesList');
+  const schoolClassesSubtitle = document.getElementById('schoolClassesSubtitle');
+  let activeClassesSchoolId = null;
+
+  function updateSchoolClassesBadge(schoolId, count) {
+    const badge = document.querySelector(`[data-school-classes-count="${schoolId}"]`);
+    if (badge) {
+      badge.textContent = `${Number(count || 0).toLocaleString('id-ID')} Kelas`;
+    }
+  }
+
+  function renderSchoolClasses(classes) {
+    if (!schoolClassesList) return;
+    if (!classes || classes.length === 0) {
+      schoolClassesList.innerHTML = '<li class="school-classes-empty">Belum ada kelas terdaftar untuk sekolah ini.</li>';
+      return;
+    }
+
+    schoolClassesList.innerHTML = classes
+      .map((cls) => {
+        const count = Number(cls.students_count || 0);
+        const disabledAttr = count > 0 ? 'disabled title="Tidak dapat dihapus karena masih memiliki siswa"' : 'title="Hapus Kelas"';
+        return `
+          <li class="school-class-item" data-class-id="${cls.id}">
+            <div class="school-class-meta">
+              <span class="school-class-name">${escapeHtml(cls.name)}</span>
+              <span class="badge badge-primary">${count.toLocaleString('id-ID')} Siswa</span>
+            </div>
+            <button type="button" class="btn-icon-action delete" data-delete-class-id="${cls.id}" data-class-name="${escapeHtml(cls.name)}" ${disabledAttr}>
+              <span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
+            </button>
+          </li>
+        `;
+      })
+      .join('');
+  }
+
+  async function loadSchoolClasses(schoolId) {
+    if (!schoolClassesList) return;
+    schoolClassesList.innerHTML = '<li class="school-classes-empty">Memuat daftar kelas...</li>';
+    try {
+      const res = await fetch(`/admin/schools/${schoolId}/classes`, {
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (schoolClassesSubtitle && data.school) {
+          schoolClassesSubtitle.textContent = `${data.school.name} (${data.school.education_level})`;
+        }
+        renderSchoolClasses(data.classes || []);
+        updateSchoolClassesBadge(schoolId, (data.classes || []).length);
+      } else {
+        schoolClassesList.innerHTML = '<li class="school-classes-empty">Gagal memuat daftar kelas.</li>';
+        showToast(extractApiError(data, 'Gagal memuat daftar kelas'), 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      schoolClassesList.innerHTML = '<li class="school-classes-empty">Terjadi kesalahan jaringan.</li>';
+      showToast('Gagal memuat daftar kelas', 'error');
+    }
+  }
+
+  function openSchoolClassesModal(schoolId, schoolName) {
+    activeClassesSchoolId = schoolId;
+    if (schoolClassesSubtitle) schoolClassesSubtitle.textContent = schoolName;
+    if (schoolClassNameInput) schoolClassNameInput.value = '';
+    openModal('modalSchoolClasses');
+    loadSchoolClasses(schoolId);
+  }
+
+  if (schoolClassForm) {
+    schoolClassForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeClassesSchoolId) return;
+      const name = schoolClassNameInput ? schoolClassNameInput.value.trim() : '';
+      if (!name) {
+        showToast('Nama kelas wajib diisi.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btnAddSchoolClass');
+      if (btn) btn.disabled = true;
+
+      try {
+        const res = await fetch(`/admin/schools/${activeClassesSchoolId}/classes`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify({ name }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          if (schoolClassNameInput) schoolClassNameInput.value = '';
+          showToast(data.message || 'Kelas berhasil ditambahkan!', 'success');
+          await loadSchoolClasses(activeClassesSchoolId);
+        } else {
+          showToast(extractApiError(data, 'Gagal menambahkan kelas'), 'error');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Terjadi kesalahan jaringan saat menambah kelas', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  if (schoolClassesList) {
+    schoolClassesList.addEventListener('click', async (e) => {
+      const delBtn = e.target.closest('[data-delete-class-id]');
+      if (!delBtn || delBtn.disabled || !activeClassesSchoolId) return;
+
+      const classId = Number(delBtn.dataset.deleteClassId);
+      const className = delBtn.dataset.className || 'kelas ini';
+      if (!confirm(`Apakah Anda yakin ingin menghapus kelas "${className}"?`)) return;
+
+      delBtn.disabled = true;
+      try {
+        const res = await fetch(`/admin/schools/${activeClassesSchoolId}/classes/${classId}`, {
+          method: 'DELETE',
+          headers: {
+            'X-CSRF-TOKEN': getCsrfToken(),
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(data.message || 'Kelas berhasil dihapus!', 'success');
+          await loadSchoolClasses(activeClassesSchoolId);
+        } else {
+          delBtn.disabled = false;
+          showToast(extractApiError(data, 'Gagal menghapus kelas'), 'error');
+        }
+      } catch (err) {
+        console.error(err);
+        delBtn.disabled = false;
+        showToast('Terjadi kesalahan jaringan saat menghapus kelas', 'error');
       }
     });
   }

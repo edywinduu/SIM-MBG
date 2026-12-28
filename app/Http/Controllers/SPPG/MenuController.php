@@ -10,6 +10,8 @@ use App\Models\StudentAllergy;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Throwable;
 
@@ -72,6 +74,10 @@ class MenuController extends BaseSppgController
      */
     public function store(Request $request): JsonResponse
     {
+        if ($uploadError = $this->validateUploadedImageError($request)) {
+            return $uploadError;
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:150',
             'desc' => 'nullable|string',
@@ -82,7 +88,8 @@ class MenuController extends BaseSppgController
             'fat' => 'nullable|integer|min:0',
             'fiber' => 'nullable|numeric|min:0',
             'date' => 'nullable|date',
-        ]);
+            'image' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:2048',
+        ], $this->menuValidationMessages());
 
         $targetDate = $this->resolveTargetDate($validated['date'] ?? null);
         $sppgId = $this->getSppgId();
@@ -94,6 +101,10 @@ class MenuController extends BaseSppgController
             ->count();
         $canActivate = $activeOnDateCount < $maxActiveMenus;
 
+        $imagePath = $request->hasFile('image')
+            ? $request->file('image')->store('menus', 'public')
+            : Menu::DEFAULT_IMAGE_URL;
+
         $menu = Menu::create([
             'name' => trim($validated['name']),
             'description' => trim((string) ($validated['desc'] ?? '-')),
@@ -103,7 +114,7 @@ class MenuController extends BaseSppgController
             'protein' => (int) ($validated['prot'] ?? 26),
             'fat' => (int) ($validated['fat'] ?? 15),
             'fiber' => (float) ($validated['fiber'] ?? 7.0),
-            'image' => 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+            'image' => $imagePath,
             'is_active' => $canActivate,
         ]);
 
@@ -153,6 +164,10 @@ class MenuController extends BaseSppgController
             ], 404);
         }
 
+        if ($uploadError = $this->validateUploadedImageError($request)) {
+            return $uploadError;
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:150',
             'desc' => 'nullable|string',
@@ -163,10 +178,20 @@ class MenuController extends BaseSppgController
             'fat' => 'nullable|integer|min:0',
             'fiber' => 'nullable|numeric|min:0',
             'date' => 'nullable|date',
-        ]);
+            'image' => 'nullable|file|image|mimes:jpeg,png,jpg,webp|max:2048',
+        ], $this->menuValidationMessages());
 
         $targetDate = $this->resolveTargetDate($validated['date'] ?? null);
         $sppgId = $this->getSppgId();
+
+        $imagePath = $menu->image;
+        if ($request->hasFile('image')) {
+            $newImagePath = $request->file('image')->store('menus', 'public');
+            if (is_string($menu->image) && str_starts_with($menu->image, 'menus/')) {
+                Storage::disk('public')->delete($menu->image);
+            }
+            $imagePath = $newImagePath;
+        }
 
         $menu->update([
             'name' => trim($validated['name']),
@@ -177,6 +202,7 @@ class MenuController extends BaseSppgController
             'protein' => (int) ($validated['prot'] ?? $menu->protein),
             'fat' => (int) ($validated['fat'] ?? $menu->fat),
             'fiber' => (float) ($validated['fiber'] ?? $menu->fiber),
+            'image' => $imagePath,
         ]);
 
         $schedule = MenuSchedule::where('sppg_id', $sppgId)
@@ -190,6 +216,51 @@ class MenuController extends BaseSppgController
             'status' => 'success',
             'message' => "Menu {$menu->name} berhasil diperbarui.",
             'menu' => $this->formatMenu($menu->fresh(['allergens']), max(0, $menu->id - 1), $isActiveOnDate, $targetDate, $isDefaultOnDate),
+        ]);
+    }
+
+    /**
+     * Menghapus paket menu beserta relasi jadwal/pilihan/ulasan dan file gambarnya di storage.
+     */
+    public function destroy(int $id): JsonResponse
+    {
+        $menu = Menu::find($id);
+        if (! $menu) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Data menu tidak ditemukan.',
+            ], 404);
+        }
+
+        $menuName = $menu->name;
+        $menuImage = $menu->image;
+        $sppgId = $this->getSppgId();
+
+        DB::transaction(function () use ($menu): void {
+            $menu->reviews()->delete();
+            $menu->selections()->delete();
+            $menu->schedules()->delete();
+            $menu->allergens()->detach();
+            $menu->delete();
+        });
+
+        if (is_string($menuImage) && str_starts_with($menuImage, 'menus/')) {
+            Storage::disk('public')->delete($menuImage);
+        }
+
+        if (SppgUnit::whereKey($sppgId)->exists()) {
+            ActivityLog::create([
+                'sppg_id' => $sppgId,
+                'title' => "Menu dihapus • {$menuName}",
+                'description' => 'Paket menu dihapus oleh petugas SPPG.',
+                'status' => 'Pemeliharaan',
+                'created_at' => now(),
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Menu {$menuName} berhasil dihapus.",
         ]);
     }
 
@@ -396,6 +467,48 @@ class MenuController extends BaseSppgController
             : 'Belum Dijadwalkan';
     }
 
+    private function validateUploadedImageError(Request $request): ?JsonResponse
+    {
+        $uploadedFile = $request->file('image');
+        if ($uploadedFile && ! $uploadedFile->isValid()) {
+            $errorCode = $uploadedFile->getError();
+            $message = in_array($errorCode, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                ? 'Ukuran gambar menu terlalu besar. Maksimal ukuran gambar adalah 2 MB.'
+                : 'Berkas gambar menu gagal diunggah ke server. Silakan coba lagi.';
+
+            return response()->json([
+                'status' => 'error',
+                'message' => $message,
+                'errors' => [
+                    'image' => [$message],
+                ],
+            ], 422);
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function menuValidationMessages(): array
+    {
+        return [
+            'name.required' => 'Nama menu wajib diisi.',
+            'name.max' => 'Nama menu maksimal 150 karakter.',
+            'kcal.required' => 'Jumlah kalori wajib diisi.',
+            'kcal.integer' => 'Kalori harus berupa angka bulat.',
+            'kcal.min' => 'Kalori minimal 100 kkal.',
+            'kcal.max' => 'Kalori maksimal 2000 kkal.',
+            'cat.required' => 'Kategori menu wajib dipilih.',
+            'image.uploaded' => 'Ukuran gambar menu terlalu besar atau gagal diunggah. Maksimal ukuran gambar adalah 2 MB.',
+            'image.file' => 'Berkas gambar menu tidak valid.',
+            'image.image' => 'Berkas harus berupa gambar yang valid (JPEG, PNG, JPG, atau WEBP).',
+            'image.mimes' => 'Format gambar menu tidak didukung. Gunakan JPEG, PNG, JPG, atau WEBP.',
+            'image.max' => 'Ukuran gambar menu terlalu besar. Maksimal ukuran gambar adalah 2 MB.',
+        ];
+    }
+
     private function mapToDbCategory(string $uiCat): string
     {
         return match (strtolower(trim($uiCat))) {
@@ -444,7 +557,7 @@ class MenuController extends BaseSppgController
         }
 
         $letter = chr(65 + ($index % 26));
-        $imgUrl = $menu->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80';
+        $imgUrl = $menu->image_url;
 
         return [
             'id' => $menu->id,

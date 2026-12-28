@@ -73,13 +73,8 @@
         <div class="container">
             <section class="sppg-page-head">
                 <div>
-                    <nav class="sppg-crumb" aria-label="Breadcrumb"><span>SPPG Nasional</span><span>›</span><span>Modul Distribusi</span><span>›</span><b>Pilihan Siswa</b></nav>
                     <h1 class="sppg-title">Preferensi & Pilihan Menu Siswa Penerima MBG</h1>
                     <p class="sppg-sub">Monitoring pilihan menu siswa, pencatatan diet khusus, riwayat alergi, dan penyesuaian porsi sekolah secara berkala.</p>
-                </div>
-                <div class="sppg-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" data-toast="Menyiapkan label kemasan..."><span class="material-symbols-outlined" style="font-size:18px;">print</span><span>Cetak Label Kemasan</span></button>
-                    <button type="button" class="btn btn-primary btn-sm" id="addPrefBtn"><span class="material-symbols-outlined" style="font-size:18px;">add_circle</span><span>Input Preferensi Siswa</span></button>
                 </div>
             </section>
 

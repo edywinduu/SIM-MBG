@@ -421,6 +421,38 @@
   padding: var(--space-20);
 }
 
+.menu-today-body--empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-32) var(--space-24);
+}
+
+.menu-today-empty-state {
+  text-align: center;
+  max-width: 340px;
+}
+
+.menu-today-empty-icon {
+  font-size: 40px;
+  color: #62748E;
+  margin-bottom: var(--space-8);
+}
+
+.menu-today-empty-title {
+  font-size: 18px;
+  color: #0B1C30;
+  margin-bottom: var(--space-4);
+}
+
+.menu-today-empty-desc {
+  font-size: 14px;
+  color: #62748E;
+  margin: 0;
+  line-height: 1.5;
+}
+
 .menu-today-title {
   font-size: var(--font-size-xl);
   font-weight: 800;
@@ -821,6 +853,10 @@
   align-items: stretch;
   gap: var(--space-12);
   width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
   margin-bottom: var(--space-24);
 }
 
@@ -933,6 +969,16 @@
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-24);
   margin-bottom: var(--space-32);
+}
+
+.menu-cards-grid--count-1 {
+  grid-template-columns: minmax(0, 440px);
+  justify-content: center;
+}
+
+.menu-cards-grid--count-2 {
+  grid-template-columns: repeat(2, minmax(0, 440px));
+  justify-content: center;
 }
 
 .menu-package-card {
@@ -1204,9 +1250,28 @@
   margin: 0;
 }
 
-.package-btn-action {
+.package-card-actions {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.package-btn-action {
   width: 100%;
+}
+
+.package-btn-cancel {
+  width: 100%;
+  color: var(--color-danger);
+  border-color: #FCA5A5;
+  background-color: #FEF2F2;
+}
+
+.package-btn-cancel:hover {
+  background-color: #FEE2E2;
+  border-color: #F87171;
+  color: var(--color-danger);
 }
 
 .weekly-balance-panel {
@@ -1596,11 +1661,52 @@
   color: var(--color-white);
 }
 
+.btn-upload-text[hidden],
+.profile-user-title[hidden],
+.profile-meta-val[hidden] {
+  display: none;
+}
+
 .profile-user-title {
   font-size: var(--font-size-2xl);
   font-weight: 800;
   color: #0B1C30;
   margin-bottom: 4px;
+}
+
+.profile-inline-edit-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: var(--space-12);
+}
+
+.profile-inline-edit-form[hidden] {
+  display: none;
+}
+
+.profile-inline-name-input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: #0B1C30;
+  text-align: center;
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-white);
+  outline: none;
+}
+
+.profile-inline-name-input:focus {
+  box-shadow: 0 0 0 3px rgba(41, 115, 115, 0.16);
+}
+
+.profile-inline-edit-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
 }
 
 .profile-school-subtitle {
@@ -1844,6 +1950,14 @@
   .menu-cards-grid {
     grid-template-columns: 1fr 1fr;
   }
+  .menu-cards-grid--count-1 {
+    grid-template-columns: minmax(0, 440px);
+    justify-content: center;
+  }
+  .menu-cards-grid--count-2 {
+    grid-template-columns: repeat(2, minmax(0, 440px));
+    justify-content: center;
+  }
   .balance-cards-grid {
     grid-template-columns: 1fr;
   }
@@ -1872,7 +1986,9 @@
   .dashboard-kpi-row {
     grid-template-columns: 1fr;
   }
-  .menu-cards-grid {
+  .menu-cards-grid,
+  .menu-cards-grid--count-1,
+  .menu-cards-grid--count-2 {
     grid-template-columns: 1fr;
   }
   .cutoff-banner {
@@ -1900,6 +2016,82 @@
   }
   .allergy-checkbox-grid {
     grid-template-columns: 1fr;
+  }
+  .allergy-checkbox-grid .allergy-checkbox-item {
+    grid-column: auto !important;
+    min-height: 44px;
+  }
+  .student-header-banner {
+    padding: 1.5rem 1.25rem;
+  }
+  .banner-title {
+    font-size: clamp(1.375rem, 5vw, 1.875rem);
+  }
+  .day-tabs-nav {
+    -webkit-overflow-scrolling: touch;
+  }
+  .day-tab-btn,
+  .filter-tab-btn,
+  .btn-change-avatar,
+  .btn-upload-text,
+  .modal-close-btn,
+  .profile-inline-name-input,
+  .form-textarea,
+  #searchRiwayatInput {
+    min-height: 44px;
+  }
+  .btn-change-avatar,
+  .modal-close-btn {
+    min-width: 44px;
+  }
+  .profile-inline-name-input,
+  .form-textarea,
+  #searchRiwayatInput {
+    font-size: 1rem;
+  }
+  .student-modal-card {
+    width: calc(100vw - 24px);
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .student-toast {
+    max-width: calc(100vw - 24px);
+    text-align: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .student-header-banner {
+    padding: 1.25rem 1rem;
+    border-radius: var(--radius-lg);
+  }
+  .cutoff-banner {
+    padding: 1rem;
+  }
+  .profile-card-sidebar,
+  .profile-content-card,
+  .riwayat-card,
+  .dashboard-card {
+    padding: 1rem;
+  }
+  .profile-form-actions,
+  .student-modal-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0.625rem;
+  }
+  .profile-form-actions .btn,
+  .student-modal-footer .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .profile-meta-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .day-tab-btn {
+    min-width: 112px;
+    padding: 10px 14px;
   }
 }
 

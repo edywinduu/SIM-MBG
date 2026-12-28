@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Student;
 
+use App\Models\Menu;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -14,6 +15,9 @@ class HistoryController extends BaseStudentController
     public function index(): View
     {
         $student = $this->resolveStudent(Auth::user());
+        $school = $this->resolveSchool($student, Auth::user());
+
+        $this->syncTodayPickupStatus($student, $school);
 
         $attendanceRate = '100%';
         $totalReviews = 0;
@@ -77,23 +81,53 @@ class HistoryController extends BaseStudentController
                     'rating' => (int) $rev->rating,
                     'review' => $rev->comment ?? '',
                     'macros' => $macros,
-                    'image' => $menu?->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+                    'image' => $menu?->image_url ?: Menu::DEFAULT_IMAGE_URL,
                 ];
             }
 
-            // Tambahkan juga riwayat menu terpilih yang belum diulas (pending review) via Model MenuSelection
-            $reviewedMenuIds = $reviews->pluck('menu_id')->toArray();
+            // Tambahkan juga riwayat menu terpilih yang belum diulas pada tanggal yang sama (pending review) via Model MenuSelection
+            $reviewedKeys = $reviews->mapWithKeys(function ($rev): array {
+                $dateStr = ! empty($rev->created_at)
+                    ? Carbon::parse($rev->created_at)->toDateString()
+                    : now()->toDateString();
+
+                return ["{$rev->menu_id}|{$dateStr}" => true];
+            });
+
             $pendingSelections = $student->selections()
                 ->with(['menu', 'schedule'])
-                ->whereNotIn('menu_id', $reviewedMenuIds)
                 ->get()
+                ->filter(function ($sel) use ($reviewedKeys, $pickupsByDate): bool {
+                    if (! $sel->schedule?->date) {
+                        return false;
+                    }
+
+                    $scheduleDate = Carbon::parse($sel->schedule->date);
+                    if ($scheduleDate->gt(today())) {
+                        return false;
+                    }
+
+                    $dateStr = $scheduleDate->toDateString();
+                    $pickup = $pickupsByDate->get($dateStr);
+
+                    if (! $pickup || $pickup->status !== 'picked_up') {
+                        return false;
+                    }
+
+                    return ! $reviewedKeys->has("{$sel->menu_id}|{$dateStr}");
+                })
                 ->sortByDesc(fn ($sel) => $sel->schedule?->date);
 
             foreach ($pendingSelections as $sel) {
                 $menu = $sel->menu;
                 $schedule = $sel->schedule;
                 $dateObj = $schedule?->date ? Carbon::parse($schedule->date) : now();
+                $dateStr = $dateObj->toDateString();
+                $pickup = $pickupsByDate->get($dateStr);
                 $formattedDate = $dateObj->translatedFormat('l, d F Y');
+                $pickupTime = $pickup && ! empty($pickup->pickup_time)
+                    ? Carbon::parse($pickup->pickup_time)->format('H:i').' WITA'
+                    : '12:00 WITA';
 
                 $menuCode = match ($menu?->category) {
                     'special' => 'Paket B',
@@ -107,14 +141,14 @@ class HistoryController extends BaseStudentController
                     'id' => null,
                     'menu_id' => $sel->menu_id,
                     'date' => $formattedDate,
-                    'pickupTime' => '12:00 WITA',
+                    'pickupTime' => $pickupTime,
                     'status' => 'Sudah Diambil',
                     'menuCode' => $menuCode,
                     'menuName' => $menu?->name ?? 'Menu',
                     'rating' => 0,
                     'review' => 'Belum ada ulasan untuk menu ini. Berikan masukan Anda kepada penyedia dapur SPPG.',
                     'macros' => $macros,
-                    'image' => $menu?->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+                    'image' => $menu?->image_url ?: Menu::DEFAULT_IMAGE_URL,
                 ];
             }
         }

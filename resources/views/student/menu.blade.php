@@ -50,9 +50,16 @@
                     $authUser = Auth::user();
                     $displayName = $authUser?->full_name ?: ($authUser?->username ?? 'Siswa');
                     $initial = strtoupper(substr($displayName, 0, 1));
+                    $navPic = ($student ?? $authUser?->student)?->profile_picture_url ?? null;
                 @endphp
                 <a href="{{ route('student.profile') }}" class="student-user-chip" title="Lihat Profil Saya">
-                    <div class="student-user-avatar">{{ $initial }}</div>
+                    <div class="student-user-avatar">
+                        @if ($navPic)
+                            <img src="{{ $navPic }}" alt="Foto Profil">
+                        @else
+                            {{ $initial }}
+                        @endif
+                    </div>
                     <div class="student-user-meta">
                         <span class="student-user-name student-display-name">{{ $displayName }}</span>
                         <span class="student-user-role">Siswa</span>
@@ -197,20 +204,23 @@
             </div>
 
             
-            <div class="menu-cards-grid" id="menuCardsGrid">
-                @php
-                    $studentAllergyNames = array_values(array_filter(array_map('strval', $allergies ?? [])));
-                    $normalizedStudentAllergies = array_map(
-                        static fn (string $name): string => mb_strtolower(trim($name)),
-                        $studentAllergyNames
-                    );
-                @endphp
+            @php
+                $menuCount = count($menus ?? []);
+                $menuGridModifier = $menuCount > 0 && $menuCount < 3 ? 'menu-cards-grid--count-' . $menuCount : '';
+                $studentAllergyNames = array_values(array_filter(array_map('strval', $allergies ?? [])));
+                $normalizedStudentAllergies = array_map(
+                    static fn (string $name): string => mb_strtolower(trim($name)),
+                    $studentAllergyNames
+                );
+            @endphp
+            <div class="menu-cards-grid {{ $menuGridModifier }}" id="menuCardsGrid">
                 @forelse ($menus ?? [] as $menu)
                     @php
                         $packageCode = 'Paket ' . chr(65 + $loop->index);
                         $isSelected = ($menu->id == ($selectedMenuId ?? null));
                         $isDefaultMenu = ($menu->id == ($defaultMenuId ?? null));
                         $isClosed = (bool) ($isCutoffPassed ?? false);
+                        $cardScheduleId = $menuScheduleIds[$menu->id] ?? ($schedule?->id ?? null);
 
                         $eval = $menuAllergyStatuses[$menu->id] ?? null;
                         $menuAllergens = $menu->allergens ?? collect();
@@ -241,6 +251,7 @@
                     <div
                         class="menu-package-card {{ $isSelected ? 'selected' : '' }} {{ $hasAllergyConflict ? 'has-allergy-warning' : '' }}"
                         data-menu-id="{{ $menu->id }}"
+                        data-is-default="{{ $isDefaultMenu ? '1' : '0' }}"
                         data-allergy-conflict="{{ $hasAllergyConflict ? '1' : '0' }}"
                     >
                         @if ($isSelected)
@@ -254,7 +265,7 @@
                         @endif
 
                         <div class="package-img-holder">
-                            <img src="{{ $menu->image }}" alt="{{ $menu->name }}" loading="lazy">
+                            <img src="{{ $menu->image_url }}" alt="{{ $menu->name }}" loading="lazy">
                         </div>
 
                         <div class="package-card-body">
@@ -313,22 +324,36 @@
                                 </div>
                             @endif
 
-                            <button
-                                type="button"
-                                class="btn {{ $isSelected || $isClosed ? 'btn-secondary' : 'btn-primary' }} package-btn-action select-menu-btn"
-                                data-menu-id="{{ $menu->id }}"
-                                data-schedule-id="{{ $schedule?->id ?? '' }}"
-                                onclick="chooseMenu({{ $menu->id }}, {{ $schedule?->id ?? 'null' }}, '{{ $packageCode }}', this)"
-                                {{ ($isSelected || $isClosed) ? 'disabled' : '' }}
-                            >
-                                @if ($isSelected)
-                                    Menu Terpilih
-                                @elseif ($isClosed)
-                                    Pemilihan Ditutup
-                                @else
-                                    Pilih Paket Ini
+                            <div class="package-card-actions">
+                                <button
+                                    type="button"
+                                    class="btn {{ $isSelected || $isClosed ? 'btn-secondary' : 'btn-primary' }} package-btn-action select-menu-btn"
+                                    data-menu-id="{{ $menu->id }}"
+                                    data-schedule-id="{{ $cardScheduleId ?? '' }}"
+                                    onclick="chooseMenu({{ $menu->id }}, {{ $cardScheduleId ?? 'null' }}, '{{ $packageCode }}', this)"
+                                    {{ ($isSelected || $isClosed) ? 'disabled' : '' }}
+                                >
+                                    @if ($isSelected)
+                                        Menu Terpilih
+                                    @elseif ($isClosed)
+                                        Pemilihan Ditutup
+                                    @else
+                                        Pilih Paket Ini
+                                    @endif
+                                </button>
+
+                                @if ($isSelected && ! $isClosed)
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline package-btn-cancel cancel-menu-btn"
+                                        data-menu-id="{{ $menu->id }}"
+                                        data-schedule-id="{{ $cardScheduleId ?? '' }}"
+                                        onclick="cancelMenu({{ $cardScheduleId ?? 'null' }}, this)"
+                                    >
+                                        Batal Memilih
+                                    </button>
                                 @endif
-                            </button>
+                            </div>
                         </div>
                     </div>
                 @empty
@@ -385,19 +410,7 @@
 
                 if (response.ok && data.success) {
                     // Reset status terpilih pada kartu menu lainnya
-                    document.querySelectorAll('.menu-package-card').forEach(card => {
-                        card.classList.remove('selected');
-                        const ribbon = card.querySelector('.card-selected-ribbon');
-                        if (ribbon) {
-                            ribbon.remove();
-                        }
-                        const actionBtn = card.querySelector('.select-menu-btn');
-                        if (actionBtn) {
-                            actionBtn.className = 'btn btn-primary package-btn-action select-menu-btn';
-                            actionBtn.disabled = false;
-                            actionBtn.textContent = 'Pilih Paket Ini';
-                        }
-                    });
+                    resetMenuCardsSelection();
 
                     // Set status terpilih pada kartu yang diklik
                     const currentCard = btnElement.closest('.menu-package-card');
@@ -407,6 +420,20 @@
                         ribbon.className = 'card-selected-ribbon';
                         ribbon.textContent = '✓ Terpilih';
                         currentCard.prepend(ribbon);
+
+                        const actionsWrap = currentCard.querySelector('.package-card-actions');
+                        if (actionsWrap && !actionsWrap.querySelector('.cancel-menu-btn')) {
+                            const cancelBtn = document.createElement('button');
+                            cancelBtn.type = 'button';
+                            cancelBtn.className = 'btn btn-outline package-btn-cancel cancel-menu-btn';
+                            cancelBtn.dataset.menuId = String(menuId);
+                            cancelBtn.dataset.scheduleId = scheduleId ? String(scheduleId) : '';
+                            cancelBtn.textContent = 'Batal Memilih';
+                            cancelBtn.addEventListener('click', function () {
+                                cancelMenu(scheduleId, this);
+                            });
+                            actionsWrap.appendChild(cancelBtn);
+                        }
                     }
 
                     btnElement.className = 'btn btn-secondary package-btn-action select-menu-btn';
@@ -433,6 +460,89 @@
                 btnElement.textContent = originalText;
                 if (typeof showStudentToast === 'function') {
                     showStudentToast('Terjadi kesalahan jaringan saat memilih menu.', 'warning');
+                } else {
+                    alert('Terjadi kesalahan koneksi.');
+                }
+            }
+        }
+
+        function resetMenuCardsSelection() {
+            document.querySelectorAll('.menu-package-card').forEach(card => {
+                card.classList.remove('selected');
+                const ribbon = card.querySelector('.card-selected-ribbon');
+                if (ribbon) {
+                    ribbon.remove();
+                }
+
+                if (card.dataset.isDefault === '1') {
+                    const defaultRibbon = document.createElement('div');
+                    defaultRibbon.className = 'card-selected-ribbon';
+                    defaultRibbon.style.backgroundColor = 'var(--color-accent)';
+                    defaultRibbon.textContent = '★ Menu Default SPPG';
+                    card.prepend(defaultRibbon);
+                }
+
+                const existingCancel = card.querySelector('.cancel-menu-btn');
+                if (existingCancel) {
+                    existingCancel.remove();
+                }
+
+                const actionBtn = card.querySelector('.select-menu-btn');
+                if (actionBtn) {
+                    actionBtn.className = 'btn btn-primary package-btn-action select-menu-btn';
+                    actionBtn.disabled = false;
+                    actionBtn.textContent = 'Pilih Paket Ini';
+                }
+            });
+        }
+
+        async function cancelMenu(scheduleId, btnElement) {
+            if (!btnElement || btnElement.disabled) {
+                return;
+            }
+
+            const originalText = btnElement.textContent;
+            btnElement.disabled = true;
+            btnElement.textContent = 'Membatalkan...';
+
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
+            try {
+                const response = await fetch("{{ route('student.menu.cancel') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify({
+                        schedule_id: scheduleId
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    resetMenuCardsSelection();
+                    if (typeof showStudentToast === 'function') {
+                        showStudentToast(data.message || 'Pilihan menu berhasil dibatalkan.', 'info');
+                    }
+                } else {
+                    btnElement.disabled = false;
+                    btnElement.textContent = originalText;
+                    const errorMsg = data.message || 'Gagal membatalkan pilihan menu.';
+                    if (typeof showStudentToast === 'function') {
+                        showStudentToast(errorMsg, 'warning');
+                    } else {
+                        alert(errorMsg);
+                    }
+                }
+            } catch (error) {
+                console.error('Error saat membatalkan menu:', error);
+                btnElement.disabled = false;
+                btnElement.textContent = originalText;
+                if (typeof showStudentToast === 'function') {
+                    showStudentToast('Terjadi kesalahan jaringan saat membatalkan menu.', 'warning');
                 } else {
                     alert('Terjadi kesalahan koneksi.');
                 }

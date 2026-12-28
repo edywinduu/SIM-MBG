@@ -48,7 +48,7 @@ class DashboardController extends Controller
             ->get();
 
         // 3. Aktivitas Sistem Terbaru (Live Feed)
-        $activityLogs = ActivityLog::with('sppgUnit')
+        $activityLogs = ActivityLog::with(['sppgUnit', 'user'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->take(6)

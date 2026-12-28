@@ -52,9 +52,16 @@
                     $authUser = Auth::user();
                     $displayName = $authUser?->full_name ?: ($authUser?->username ?? 'Siswa');
                     $initial = strtoupper(substr($displayName, 0, 1));
+                    $navPic = ($student ?? $authUser?->student)?->profile_picture_url ?? null;
                 @endphp
                 <a href="{{ route('student.profile') }}" class="student-user-chip" title="Lihat Profil Saya">
-                    <div class="student-user-avatar">{{ $initial }}</div>
+                    <div class="student-user-avatar">
+                        @if ($navPic)
+                            <img src="{{ $navPic }}" alt="Foto Profil">
+                        @else
+                            {{ $initial }}
+                        @endif
+                    </div>
                     <div class="student-user-meta">
                         <span class="student-user-name student-display-name">{{ $displayName }}</span>
                         <span class="student-user-role">Siswa</span>
@@ -148,11 +155,16 @@
                         <div class="tomorrow-action-box">
                             <div class="tomorrow-meta">
                                 <h4>Pemilihan menu {{ now()->addDay()->translatedFormat('l, d F Y') }}</h4>
-                                <p>Batas waktu pemilihan ditutup malam ini pukul {{ $cutoffTime ?? '20:00 WITA' }}</p>
+                                @if ($tomorrowSelectedMenu ?? null)
+                                    <p>Menu terpilih: <strong>{{ $tomorrowSelectedMenu->name }}</strong><br>
+                                    Dapat diubah sebelum pukul {{ $cutoffTime ?? '20:00 WITA' }}</p>
+                                @else
+                                    <p>Batas waktu pemilihan ditutup malam ini pukul {{ $cutoffTime ?? '20:00 WITA' }}</p>
+                                @endif
                             </div>
                             <a href="{{ route('student.menu') }}" class="btn btn-primary btn-sm">
-                                <span>Pilih Menu</span>
-                                <span class="material-symbols-outlined" style="font-size: 16px;">arrow_forward</span>
+                                <span>{{ ($tomorrowSelectedMenu ?? null) ? 'Ubah Menu' : 'Pilih Menu' }}</span>
+                                <span class="material-symbols-outlined" style="font-size: 16px;">{{ ($tomorrowSelectedMenu ?? null) ? 'edit' : 'arrow_forward' }}</span>
                             </a>
                         </div>
                     </article>
@@ -195,7 +207,7 @@
                     @endphp
                     <article class="menu-today-card">
                         <div class="menu-today-img-wrap">
-                            <img src="{{ $selectedMenu?->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80' }}" alt="{{ $selectedMenu?->name ?? 'Menu Hari Ini' }}" loading="lazy">
+                            <img src="{{ $selectedMenu?->image_url ?: asset('assets/images/menu-empty.svg') }}" alt="{{ $selectedMenu?->name ?? 'Belum ada Menu Dipilih' }}" loading="lazy">
                             @if ($selectedMenu && $hasTodayAllergyConflict)
                                 <span class="menu-img-warning-badge">
                                     <span class="material-symbols-outlined" style="font-size: 16px;">warning</span>
@@ -208,12 +220,12 @@
                             </span>
                         </div>
 
-                        <div class="menu-today-body">
-                            <h3 class="menu-today-title" id="todayMenuTitle">{{ $selectedMenu?->name ?? 'Belum Memilih Menu' }}</h3>
-                            
-                            <div style="{{ $selectedMenu ? '' : 'display: none;' }}">
+                        <div class="menu-today-body {{ $selectedMenu ? '' : 'menu-today-body--empty' }}">
+                            @if ($selectedMenu)
+                                <h3 class="menu-today-title" id="todayMenuTitle">{{ $selectedMenu->name }}</h3>
+
                                 <div class="menu-composition-chips">
-                                    @foreach ($selectedMenu?->items ?? [] as $component)
+                                    @foreach ($selectedMenu->items ?? [] as $component)
                                         <span class="comp-chip">{{ $component }}</span>
                                     @endforeach
                                 </div>
@@ -247,7 +259,7 @@
                                 @endif
 
                                 @php
-                                    $macros = $selectedMenu?->macro_percentages ?? ['protein' => 35, 'carbs' => 45, 'fat' => 20];
+                                    $macros = $selectedMenu->macro_percentages ?? ['protein' => 35, 'carbs' => 45, 'fat' => 20];
                                 @endphp
 
                                 <div class="macro-bar-container">
@@ -263,26 +275,31 @@
                                     </div>
                                 </div>
 
-                                
                                 <div class="nutrition-grid-4">
                                     <div class="nutri-cell">
-                                        <div class="nutri-val">{{ $selectedMenu?->calories ?? 0 }}</div>
+                                        <div class="nutri-val">{{ $selectedMenu->calories ?? 0 }}</div>
                                         <div class="nutri-lbl">Kkal</div>
                                     </div>
                                     <div class="nutri-cell">
-                                        <div class="nutri-val">{{ $selectedMenu?->protein ?? 0 }}g</div>
+                                        <div class="nutri-val">{{ $selectedMenu->protein ?? 0 }}g</div>
                                         <div class="nutri-lbl">Protein</div>
                                     </div>
                                     <div class="nutri-cell">
-                                        <div class="nutri-val">{{ $selectedMenu?->carbs ?? 0 }}g</div>
+                                        <div class="nutri-val">{{ $selectedMenu->carbs ?? 0 }}g</div>
                                         <div class="nutri-lbl">Karbo</div>
                                     </div>
                                     <div class="nutri-cell">
-                                        <div class="nutri-val">{{ (float) ($selectedMenu?->fiber ?? 0) }}g</div>
+                                        <div class="nutri-val">{{ (float) ($selectedMenu->fiber ?? 0) }}g</div>
                                         <div class="nutri-lbl">Serat</div>
                                     </div>
                                 </div>
-                            </div>
+                            @else
+                                <div class="menu-today-empty-state">
+                                    <span class="material-symbols-outlined menu-today-empty-icon">restaurant_menu</span>
+                                    <h3 class="menu-today-title menu-today-empty-title" id="todayMenuTitle">Belum ada Menu Dipilih</h3>
+                                    <p class="menu-today-empty-desc">Anda belum memilih paket menu makan siang. Silakan pilih menu pada halaman Pilih Menu.</p>
+                                </div>
+                            @endif
                         </div>
                     </article>
                 </div>
@@ -342,7 +359,7 @@
 
                     <div class="kpi-main-metric">
                         <div class="kpi-stat-info">
-                            <h3>{{ $reviewCount }} Kali</h3>
+                            <h3>{{ $reviewCount !== null ? $reviewCount.' Kali' : '—' }}</h3>
                             <p>Ulasan Menu Diserahkan</p>
                         </div>
                     </div>
@@ -356,7 +373,7 @@
                     <div class="kpi-meta-details">
                         <div class="kpi-detail-item">
                             <span class="detail-label">Sudah Diulas:</span>
-                            <span class="detail-value">{{ $reviewCount }} Menu</span>
+                            <span class="detail-value">{{ $reviewCount !== null ? $reviewCount.' Menu' : '—' }}</span>
                         </div>
                         <div class="kpi-detail-item">
                             <span class="detail-label">Belum Diulas:</span>
@@ -373,13 +390,13 @@
                         </div>
                         <span class="kpi-top-badge badge-warning">
                             <span class="material-symbols-outlined" style="font-size: 14px; color: #F59E0B;">hotel_class</span>
-                            <span>Bintang {{ $avgRating }}</span>
+                            <span>{{ $avgRating !== null ? 'Bintang '.$avgRating : 'Belum Ada Ulasan' }}</span>
                         </span>
                     </div>
 
                     <div class="kpi-main-metric">
                         <div class="kpi-stat-info">
-                            <h3>{{ $avgRating }} <span class="kpi-sub-scale">/ 5.0</span></h3>
+                            <h3>{{ $avgRating !== null ? $avgRating.' ' : '— ' }}<span class="kpi-sub-scale">/ 5.0</span></h3>
                             <p>Rata-rata Kepuasan Rasa</p>
                         </div>
                     </div>
