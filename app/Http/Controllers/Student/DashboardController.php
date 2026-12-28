@@ -72,15 +72,33 @@ class DashboardController extends BaseStudentController
         // 4. Ambil menu yang dipilih siswa untuk hari ini melalui relasi Eloquent
         $todaySelectedMenu = null;
         $selectedMenu = null;
+        $allergies = [];
+        $selectedMenuAllergyStatus = null;
+
         if ($student) {
+            $student->loadMissing('allergies');
+            $allergies = $student->allergies->pluck('name')->values()->all();
+
             $todaySelectedMenu = $student->selectedMenus()
+                ->with('allergens')
                 ->join('menu_schedules', 'menu_selections.schedule_id', '=', 'menu_schedules.id')
                 ->whereDate('menu_schedules.date', today())
                 ->select('menus.*')
                 ->first();
 
             $selectedMenu = $todaySelectedMenu
-                ?? $student->selectedMenus()->latest('menu_selections.created_at')->first();
+                ?? $student->selectedMenus()->with('allergens')->latest('menu_selections.created_at')->first();
+
+            if ($selectedMenu) {
+                $selectedMenuAllergyStatus = array_merge(
+                    ['menu_id' => $selectedMenu->id],
+                    $selectedMenu->evaluateAllergyForStudent($student)
+                );
+            }
+
+            if ($todaySelectedMenu && (! $selectedMenu || $todaySelectedMenu->id !== $selectedMenu->id)) {
+                $todaySelectedMenu->evaluateAllergyForStudent($student);
+            }
         }
 
         // Hitung rentang waktu review: setelah jadwal distribusi selesai (eta_end) hingga 23:59:59 WITA
@@ -171,7 +189,9 @@ class DashboardController extends BaseStudentController
             'reviewPercentage',
             'avgRating',
             'ratingPercentage',
-            'todayPickup'
+            'todayPickup',
+            'allergies',
+            'selectedMenuAllergyStatus'
         ));
     }
 

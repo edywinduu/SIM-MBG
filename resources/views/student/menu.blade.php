@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/global.css') }}">
     <link rel="stylesheet" href="{{ asset('css/components.css') }}">
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pages/siswa.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pages/siswa.css') }}?v={{ filemtime(public_path('css/pages/siswa.css')) }}">
 </head>
 <body id="menuSelectionPage">
     
@@ -198,18 +198,59 @@
 
             
             <div class="menu-cards-grid" id="menuCardsGrid">
+                @php
+                    $studentAllergyNames = array_values(array_filter(array_map('strval', $allergies ?? [])));
+                    $normalizedStudentAllergies = array_map(
+                        static fn (string $name): string => mb_strtolower(trim($name)),
+                        $studentAllergyNames
+                    );
+                @endphp
                 @forelse ($menus ?? [] as $menu)
                     @php
                         $packageCode = 'Paket ' . chr(65 + $loop->index);
                         $isSelected = ($menu->id == ($selectedMenuId ?? null));
                         $isDefaultMenu = ($menu->id == ($defaultMenuId ?? null));
                         $isClosed = (bool) ($isCutoffPassed ?? false);
+
+                        $eval = $menuAllergyStatuses[$menu->id] ?? null;
+                        $menuAllergens = $menu->allergens ?? collect();
+                        $containsAllergens = is_array($eval['contains_allergens'] ?? null)
+                            ? $eval['contains_allergens']
+                            : $menuAllergens
+                                ->filter(static fn ($allergen): bool => ($allergen->pivot?->type ?? 'contains') === 'contains')
+                                ->pluck('name')
+                                ->values()
+                                ->all();
+                        $freeFromAllergens = is_array($eval['free_from_allergens'] ?? null)
+                            ? $eval['free_from_allergens']
+                            : $menuAllergens
+                                ->filter(static fn ($allergen): bool => ($allergen->pivot?->type ?? null) === 'free_from')
+                                ->pluck('name')
+                                ->values()
+                                ->all();
+                        $matchedAllergens = is_array($eval['conflict_allergens'] ?? null)
+                            ? $eval['conflict_allergens']
+                            : array_values(array_filter(
+                                $containsAllergens,
+                                static fn (string $name): bool => in_array(mb_strtolower(trim($name)), $normalizedStudentAllergies, true)
+                            ));
+                        $hasAllergyConflict = $eval !== null
+                            ? (bool) ($eval['has_allergy_conflict'] ?? false)
+                            : (count($matchedAllergens) > 0);
                     @endphp
-                    <div class="menu-package-card {{ $isSelected ? 'selected' : '' }}" data-menu-id="{{ $menu->id }}">
+                    <div
+                        class="menu-package-card {{ $isSelected ? 'selected' : '' }} {{ $hasAllergyConflict ? 'has-allergy-warning' : '' }}"
+                        data-menu-id="{{ $menu->id }}"
+                        data-allergy-conflict="{{ $hasAllergyConflict ? '1' : '0' }}"
+                    >
                         @if ($isSelected)
                             <div class="card-selected-ribbon">✓ Terpilih{{ $isDefaultMenu && $isClosed ? ' (Default)' : '' }}</div>
                         @elseif ($isDefaultMenu)
                             <div class="card-selected-ribbon" style="background-color: var(--color-accent);">★ Menu Default SPPG</div>
+                        @endif
+
+                        @if ($hasAllergyConflict)
+                            <div class="card-warning-ribbon" title="Mengandung alergen sesuai profil alergi Anda">⚠ Peringatan Alergi</div>
                         @endif
 
                         <div class="package-img-holder">
@@ -230,6 +271,22 @@
                                 <span class="macro-pill">{{ $menu->fat }}g Lemak</span>
                             </div>
 
+                            @if (! empty($containsAllergens) || ! empty($freeFromAllergens))
+                                <div class="menu-allergen-tags" aria-label="Informasi Alergen Menu">
+                                    @foreach ($containsAllergens as $allergenName)
+                                        @php
+                                            $isStudentAllergic = in_array(mb_strtolower(trim($allergenName)), $normalizedStudentAllergies, true);
+                                        @endphp
+                                        <span class="menu-allergen-pill {{ $isStudentAllergic ? 'conflict' : 'contains' }}">
+                                            {{ $isStudentAllergic ? '⚠' : '!' }} Mengandung {{ $allergenName }}
+                                        </span>
+                                    @endforeach
+                                    @foreach ($freeFromAllergens as $allergenName)
+                                        <span class="menu-allergen-pill free-from">✓ Bebas {{ $allergenName }}</span>
+                                    @endforeach
+                                </div>
+                            @endif
+
                             <div class="plate-details-box">
                                 <h5>Komposisi Piring:</h5>
                                 <ul class="plate-items-list">
@@ -238,6 +295,23 @@
                                     @endforeach
                                 </ul>
                             </div>
+
+                            @if ($hasAllergyConflict)
+                                <div class="card-allergy-alert" role="alert">
+                                    <span class="material-symbols-outlined">warning</span>
+                                    <p>Peringatan Alergi: Menu ini mengandung <strong>{{ implode(', ', $matchedAllergens) }}</strong> sesuai profil alergi Anda.</p>
+                                </div>
+                            @elseif (! empty($studentAllergyNames))
+                                <div class="card-allergy-safe">
+                                    <span class="material-symbols-outlined">verified_user</span>
+                                    <p>Aman untuk profil alergi Anda ({{ implode(', ', $studentAllergyNames) }}).</p>
+                                </div>
+                            @else
+                                <div class="card-allergy-safe">
+                                    <span class="material-symbols-outlined">verified_user</span>
+                                    <p>Standar Higienis &amp; Gizi Terverifikasi</p>
+                                </div>
+                            @endif
 
                             <button
                                 type="button"
@@ -280,7 +354,7 @@
 
     
     <script src="{{ asset('js/main.js') }}"></script>
-    <script src="{{ asset('js/pages/siswa.js') }}"></script>
+    <script src="{{ asset('js/pages/siswa.js') }}?v={{ filemtime(public_path('js/pages/siswa.js')) }}"></script>
     <script>
         async function chooseMenu(menuId, scheduleId, packageCode, btnElement) {
             if (!btnElement || btnElement.disabled) {

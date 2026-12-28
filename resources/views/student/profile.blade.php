@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ asset('css/global.css') }}">
     <link rel="stylesheet" href="{{ asset('css/components.css') }}">
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/pages/siswa.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pages/siswa.css') }}?v={{ filemtime(public_path('css/pages/siswa.css')) }}">
 </head>
 <body id="profilePage">
     
@@ -198,7 +198,15 @@
                             </label>
 
                             
-                            <label class="allergy-checkbox-item {{ in_array('Vegetarian', $allergiesList) ? 'checked' : '' }}" style="grid-column: span 2;">
+                            <label class="allergy-checkbox-item {{ in_array('Gluten', $allergiesList) ? 'checked' : '' }}">
+                                <input type="checkbox" value="Gluten" class="allergy-check-input" {{ in_array('Gluten', $allergiesList) ? 'checked' : '' }}>
+                                <div class="allergy-item-info">
+                                    <h4>Alergi Gluten / Gandum</h4>
+                                    <p>Terigu, roti gandum, mie, atau produk berbahan gluten</p>
+                                </div>
+                            </label>
+
+                            <label class="allergy-checkbox-item {{ in_array('Vegetarian', $allergiesList) ? 'checked' : '' }}">
                                 <input type="checkbox" value="Vegetarian" class="allergy-check-input" {{ in_array('Vegetarian', $allergiesList) ? 'checked' : '' }}>
                                 <div class="allergy-item-info">
                                     <h4>Diet Khusus Vegetarian / Bebas Daging</h4>
@@ -266,6 +274,6 @@
 
     
     <script src="{{ asset('js/main.js') }}"></script>
-    <script src="{{ asset('js/pages/siswa.js') }}"></script>
+    <script src="{{ asset('js/pages/siswa.js') }}?v={{ filemtime(public_path('js/pages/siswa.js')) }}"></script>
 </body>
 </html>

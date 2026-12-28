@@ -159,9 +159,49 @@
                 </div>
 
                 <div class="dashboard-right-col">
+                    @php
+                        $dashboardStudentAllergies = is_array($allergies ?? null)
+                            ? $allergies
+                            : ($student?->allergies?->pluck('name')->all() ?? []);
+                        $normalizedDashboardAllergies = array_map(
+                            static fn (string $name): string => mb_strtolower(trim($name)),
+                            $dashboardStudentAllergies
+                        );
+                        $dashboardEval = $selectedMenuAllergyStatus ?? null;
+                        $todayMenuAllergens = $selectedMenu?->allergens ?? collect();
+                        $todayContainsAllergens = is_array($dashboardEval['contains_allergens'] ?? null)
+                            ? $dashboardEval['contains_allergens']
+                            : $todayMenuAllergens
+                                ->filter(static fn ($allergen): bool => ($allergen->pivot?->type ?? 'contains') === 'contains')
+                                ->pluck('name')
+                                ->values()
+                                ->all();
+                        $todayFreeFromAllergens = is_array($dashboardEval['free_from_allergens'] ?? null)
+                            ? $dashboardEval['free_from_allergens']
+                            : $todayMenuAllergens
+                                ->filter(static fn ($allergen): bool => ($allergen->pivot?->type ?? null) === 'free_from')
+                                ->pluck('name')
+                                ->values()
+                                ->all();
+                        $todayConflictAllergens = is_array($dashboardEval['conflict_allergens'] ?? null)
+                            ? $dashboardEval['conflict_allergens']
+                            : array_values(array_filter(
+                                $todayContainsAllergens,
+                                static fn (string $name): bool => in_array(mb_strtolower(trim($name)), $normalizedDashboardAllergies, true)
+                            ));
+                        $hasTodayAllergyConflict = $dashboardEval !== null
+                            ? (bool) ($dashboardEval['has_allergy_conflict'] ?? false)
+                            : (count($todayConflictAllergens) > 0);
+                    @endphp
                     <article class="menu-today-card">
                         <div class="menu-today-img-wrap">
                             <img src="{{ $selectedMenu?->image ?: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80' }}" alt="{{ $selectedMenu?->name ?? 'Menu Hari Ini' }}" loading="lazy">
+                            @if ($selectedMenu && $hasTodayAllergyConflict)
+                                <span class="menu-img-warning-badge">
+                                    <span class="material-symbols-outlined" style="font-size: 16px;">warning</span>
+                                    <span>PERINGATAN ALERGI</span>
+                                </span>
+                            @endif
                             <span class="menu-img-badge">
                                 <span class="material-symbols-outlined" style="font-size: 16px;">restaurant</span>
                                 <span>MENU HARI INI</span>
@@ -177,6 +217,34 @@
                                         <span class="comp-chip">{{ $component }}</span>
                                     @endforeach
                                 </div>
+
+                                @if (! empty($todayContainsAllergens) || ! empty($todayFreeFromAllergens))
+                                    <div class="menu-allergen-tags" aria-label="Informasi Alergen Menu Hari Ini">
+                                        @foreach ($todayContainsAllergens as $allergenName)
+                                            @php
+                                                $isStudentAllergic = in_array(mb_strtolower(trim($allergenName)), $normalizedDashboardAllergies, true);
+                                            @endphp
+                                            <span class="menu-allergen-pill {{ $isStudentAllergic ? 'conflict' : 'contains' }}">
+                                                {{ $isStudentAllergic ? '⚠' : '!' }} Mengandung {{ $allergenName }}
+                                            </span>
+                                        @endforeach
+                                        @foreach ($todayFreeFromAllergens as $allergenName)
+                                            <span class="menu-allergen-pill free-from">✓ Bebas {{ $allergenName }}</span>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                @if ($selectedMenu && $hasTodayAllergyConflict)
+                                    <div class="card-allergy-alert" role="alert">
+                                        <span class="material-symbols-outlined">warning</span>
+                                        <p>Peringatan Alergi: Menu ini mengandung <strong>{{ implode(', ', $todayConflictAllergens) }}</strong> sesuai profil alergi Anda.</p>
+                                    </div>
+                                @elseif ($selectedMenu && ! empty($dashboardStudentAllergies))
+                                    <div class="card-allergy-safe">
+                                        <span class="material-symbols-outlined">verified_user</span>
+                                        <p>Aman untuk profil alergi Anda ({{ implode(', ', $dashboardStudentAllergies) }}).</p>
+                                    </div>
+                                @endif
 
                                 @php
                                     $macros = $selectedMenu?->macro_percentages ?? ['protein' => 35, 'carbs' => 45, 'fat' => 20];

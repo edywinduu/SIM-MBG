@@ -53,17 +53,12 @@ class DefaultMenuAssignmentService
             return 0;
         }
 
-        $menuAllergenIds = $defaultSchedule->menu->allergens
-            ->filter(fn ($allergen) => $allergen->pivot?->type === 'contains')
-            ->pluck('id')
-            ->all();
-
         $assignedCount = 0;
         $timestamp = $now ?? now();
 
         foreach ($studentsWithoutSelection as $student) {
-            $studentAllergyIds = $student->allergies->pluck('id')->all();
-            $hasConflict = ! empty($menuAllergenIds) && ! empty(array_intersect($menuAllergenIds, $studentAllergyIds));
+            $allergyCheck = $defaultSchedule->menu->evaluateAllergyForStudent($student);
+            $hasConflict = $allergyCheck['has_allergy_conflict'];
 
             MenuSelection::create([
                 'student_id' => $student->id,
