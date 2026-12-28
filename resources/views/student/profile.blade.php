@@ -207,7 +207,15 @@
                             </label>
 
                             
-                            <label class="allergy-checkbox-item {{ in_array('Vegetarian', $allergiesList) ? 'checked' : '' }}" style="grid-column: span 2;">
+                            <label class="allergy-checkbox-item {{ in_array('Gluten', $allergiesList) ? 'checked' : '' }}">
+                                <input type="checkbox" value="Gluten" class="allergy-check-input" {{ in_array('Gluten', $allergiesList) ? 'checked' : '' }}>
+                                <div class="allergy-item-info">
+                                    <h4>Alergi Gluten / Gandum</h4>
+                                    <p>Terigu, roti gandum, mie, atau produk berbahan gluten</p>
+                                </div>
+                            </label>
+
+                            <label class="allergy-checkbox-item {{ in_array('Vegetarian', $allergiesList) ? 'checked' : '' }}">
                                 <input type="checkbox" value="Vegetarian" class="allergy-check-input" {{ in_array('Vegetarian', $allergiesList) ? 'checked' : '' }}>
                                 <div class="allergy-item-info">
                                     <h4>Diet Khusus Vegetarian / Bebas Daging</h4>

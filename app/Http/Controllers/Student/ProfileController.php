@@ -77,9 +77,16 @@ class ProfileController extends BaseStudentController
 
         // Sinkronisasi alergen menggunakan sync()
         $syncData = [];
+        $normalizedAllergens = [];
         if (! empty($selectedAllergens)) {
             foreach ($selectedAllergens as $allergenName) {
-                $allergen = Allergen::firstOrCreate(['name' => $allergenName]);
+                $trimmedName = trim((string) $allergenName);
+                if ($trimmedName === '') {
+                    continue;
+                }
+
+                $allergen = Allergen::findOrCreateCaseInsensitive($trimmedName);
+                $normalizedAllergens[] = $allergen->name;
                 $syncData[$allergen->id] = [
                     'medical_notes' => $medicalNotes,
                     'verification_status' => 'active',
@@ -89,11 +96,31 @@ class ProfileController extends BaseStudentController
         }
 
         $student->allergies()->sync($syncData);
+        $student->unsetRelation('allergies');
+        $student->load('allergies');
+
+        // Evaluasi ulang status konsumsi pada pilihan menu aktif/mendatang milik siswa
+        $upcomingSelections = $student->selections()
+            ->with(['menu.allergens', 'schedule'])
+            ->whereHas('schedule', fn ($query) => $query->whereDate('date', '>=', today()))
+            ->get();
+
+        foreach ($upcomingSelections as $selection) {
+            if (! $selection->menu) {
+                continue;
+            }
+
+            $evaluation = $selection->menu->evaluateAllergyForStudent($student);
+            $newStatus = $evaluation['has_allergy_conflict'] ? 'medical_review' : 'active';
+            if ($selection->consumption_status !== $newStatus) {
+                $selection->update(['consumption_status' => $newStatus]);
+            }
+        }
 
         return response()->json([
             'status' => 'success',
             'message' => 'Data preferensi alergi berhasil diperbarui!',
-            'allergies' => $selectedAllergens,
+            'allergies' => array_values(array_unique($normalizedAllergens)),
             'medical_notes' => $medicalNotes,
         ]);
     }

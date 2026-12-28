@@ -18,7 +18,7 @@ class MenuController extends BaseStudentController
     /**
      * Menampilkan daftar pilihan menu untuk siswa.
      */
-    public function index(Request $request, DefaultMenuAssignmentService $assignmentService): View
+    public function index(Request $request, DefaultMenuAssignmentService $assignmentService): View|JsonResponse
     {
         $user = Auth::user();
         $student = $this->resolveStudent($user);
@@ -44,7 +44,7 @@ class MenuController extends BaseStudentController
         $maxMenus = MenuSchedule::MAX_ACTIVE_MENUS_PER_DAY;
         $activeSchedules = collect();
         if ($sppgId) {
-            $activeSchedules = MenuSchedule::with('menu')
+            $activeSchedules = MenuSchedule::with('menu.allergens')
                 ->where('sppg_id', $sppgId)
                 ->whereDate('date', $targetDate)
                 ->active()
@@ -96,10 +96,45 @@ class MenuController extends BaseStudentController
             ->firstWhere('is_default', true)
             ?->menu_id;
 
-        // 5. Ambil data profil alergi siswa via relasi Model Student
+        // 5. Ambil data profil alergi siswa via relasi Model Student dan evaluasi kecocokan tiap menu
         $allergies = [];
         if ($student) {
-            $allergies = $student->allergies()->pluck('name')->toArray();
+            $student->loadMissing('allergies');
+            $allergies = $student->allergies->pluck('name')->values()->all();
+        }
+
+        $menuAllergyStatuses = [];
+        foreach ($menus as $menu) {
+            $evaluation = $menu->evaluateAllergyForStudent($student);
+            $menuAllergyStatuses[$menu->id] = array_merge(['menu_id' => $menu->id], $evaluation);
+        }
+
+        $selectedMenuAllergyStatus = $selectedMenuId !== null
+            ? ($menuAllergyStatuses[$selectedMenuId] ?? null)
+            : null;
+
+        if ($selectedMenuId !== null && $selectedMenuAllergyStatus === null) {
+            $selectedMenuModel = Menu::with('allergens')->find($selectedMenuId);
+            if ($selectedMenuModel) {
+                $selectedMenuAllergyStatus = array_merge(
+                    ['menu_id' => $selectedMenuModel->id],
+                    $selectedMenuModel->evaluateAllergyForStudent($student)
+                );
+            }
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'target_date' => $targetDate->toDateString(),
+                'is_cutoff_passed' => $isCutoffPassed,
+                'default_menu_id' => $defaultMenuId,
+                'selected_menu_id' => $selectedMenuId,
+                'allergies' => $allergies,
+                'menu_allergy_statuses' => $menuAllergyStatuses,
+                'selected_menu_allergy_status' => $selectedMenuAllergyStatus,
+                'menus' => $menus->values()->toArray(),
+            ]);
         }
 
         return view('student.menu', compact(
@@ -114,7 +149,9 @@ class MenuController extends BaseStudentController
             'sppgName',
             'targetDate',
             'targetDateFormatted',
-            'allergies'
+            'allergies',
+            'menuAllergyStatuses',
+            'selectedMenuAllergyStatus'
         ));
     }
 
@@ -164,21 +201,20 @@ class MenuController extends BaseStudentController
         $scheduleId = $schedule->id;
 
         // Pengecekan alergen pada menu terhadap profil alergi siswa via relasi
+        $student->loadMissing('allergies');
         $selectedMenu = Menu::with('allergens')->find($menuId);
-        $menuAllergenIds = $selectedMenu?->allergens()
-            ->wherePivot('type', 'contains')
-            ->pluck('allergens.id')
-            ->toArray() ?? [];
+        $allergyEvaluation = $selectedMenu
+            ? $selectedMenu->evaluateAllergyForStudent($student)
+            : [
+                'has_allergy_conflict' => false,
+                'conflict_allergens' => [],
+                'contains_allergens' => [],
+                'free_from_allergens' => [],
+                'allergy_status' => 'neutral',
+            ];
 
-        $conflictAllergens = [];
-        if (! empty($menuAllergenIds)) {
-            $conflictAllergens = $student->allergies()
-                ->whereIn('allergens.id', $menuAllergenIds)
-                ->pluck('allergens.name')
-                ->toArray();
-        }
-
-        $hasConflict = ! empty($conflictAllergens);
+        $conflictAllergens = $allergyEvaluation['conflict_allergens'];
+        $hasConflict = $allergyEvaluation['has_allergy_conflict'];
         $consumptionStatus = $hasConflict ? 'medical_review' : 'active';
 
         // Simpan atau update pilihan menu menggunakan Model MenuSelection
@@ -220,6 +256,11 @@ class MenuController extends BaseStudentController
             'success' => true,
             'message' => $message,
             'has_allergy_warning' => $hasConflict,
+            'has_allergy_conflict' => $hasConflict,
+            'conflict_allergens' => $conflictAllergens,
+            'contains_allergens' => $allergyEvaluation['contains_allergens'],
+            'free_from_allergens' => $allergyEvaluation['free_from_allergens'],
+            'allergy_status' => $allergyEvaluation['allergy_status'],
             'consumption_status' => $consumptionStatus,
             'menu_id' => $menuId,
             'menu_name' => $menuName,
